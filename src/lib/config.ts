@@ -38,11 +38,11 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: optionalNonEmpty,
   GOOGLE_CLIENT_SECRET: optionalNonEmpty,
 
-  // LLM (model defaults only live here and in src/agent/model.ts)
+  // LLM (model defaults live only in src/agent/model.ts)
   LLM_PROVIDER: emptyToUndefined(
     z.enum(["google", "groq", "openrouter"]).default("google"),
   ),
-  LLM_MODEL: emptyToUndefined(z.string().min(1).default("gemini-3.8-flash")),
+  LLM_MODEL: optionalNonEmpty,
   LLM_FALLBACKS: z
     .string()
     .default("")

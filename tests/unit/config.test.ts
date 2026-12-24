@@ -81,7 +81,7 @@ describe("config validation", () => {
       EVAL_TOKEN_RATE_LIMIT: "",
     });
     expect(cfg.LLM_PROVIDER).toBe("google");
-    expect(cfg.LLM_MODEL).toBe("gemini-3.8-flash");
+    expect(cfg.LLM_MODEL).toBeUndefined();
     expect(cfg.DELIVERY_FEE).toBe(30);
     expect(cfg.TAX_RATE).toBe(0.05);
     expect(cfg.TRAVEL_SPEED_KMH).toBe(20);

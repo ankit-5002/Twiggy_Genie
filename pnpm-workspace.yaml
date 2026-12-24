@@ -10,3 +10,11 @@ minimumReleaseAgeExclude:
   - '@better-auth/prisma-adapter@1.7.32'
   - '@better-auth/telemetry@1.7.32'
   - better-auth@1.7.32
+  - '@ai-sdk/gateway@4.0.180'
+  - '@ai-sdk/google@4.0.149'
+  - '@ai-sdk/groq@4.0.102'
+  - '@ai-sdk/mcp@2.0.122'
+  - '@ai-sdk/openai@4.0.144'
+  - '@ai-sdk/provider-utils@5.0.99'
+  - '@ai-sdk/react@4.0.216'
+  - ai@7.1.20

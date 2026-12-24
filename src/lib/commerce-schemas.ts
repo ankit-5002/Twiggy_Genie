@@ -2,17 +2,27 @@ import { z } from "zod";
 
 export const searchRestaurantsInputSchema = z
   .object({
-    city: z.string().trim().min(1).optional(),
-    cuisine: z.string().trim().min(1).optional(),
-    query: z.string().trim().min(1).optional(),
-    max_price: z.number().int().positive().optional(),
-    min_rating: z.number().min(0).max(5).optional(),
-    max_eta_minutes: z.number().int().positive().optional(),
-    min_spice: z.number().int().min(0).max(5).optional(),
-    max_spice: z.number().int().min(0).max(5).optional(),
-    avoid_allergens: z.array(z.string()).optional(),
-    include_closed: z.boolean().optional(),
-    limit: z.number().int().min(1).max(10).optional(),
+    city: z.string().trim().min(1).optional().describe("City name; omit to use customer's saved city."),
+    cuisine: z.string().trim().min(1).optional().describe("Cuisine filter; omit if not requested."),
+    query: z.string().trim().min(1).optional().describe("Dish or restaurant keyword; omit if browsing broadly."),
+    max_price: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("Positive whole-rupee cap per dish. Omit if no cap (never pass 0)."),
+    min_rating: z.number().min(0).max(5).optional().describe("Minimum rating 0-5; omit if unspecified."),
+    max_eta_minutes: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("Positive maximum ETA in minutes. Omit if no time limit (never pass 0)."),
+    min_spice: z.number().int().min(0).max(5).optional().describe("Minimum spice level 0-5; omit if unspecified."),
+    max_spice: z.number().int().min(0).max(5).optional().describe("Maximum spice level 0-5; omit if unspecified."),
+    avoid_allergens: z.array(z.string()).optional().describe("Extra allergens or avoid-terms mentioned in this message."),
+    include_closed: z.boolean().optional().describe("Default false. Set true only when asked about closed restaurants."),
+    limit: z.number().int().min(1).max(10).optional().describe("Max restaurants to return (1-10)."),
   })
   .strict();
 
