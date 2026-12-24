@@ -3,7 +3,7 @@
 The coding agent keeps this file current: update it each time a task finishes. Only the owner can mark a phase `Approved`. The rules are in `AGENTS.md`.
 
 **Last updated:** 2026-12-24
-**Current phase:** Phase 1 — Foundation (Ready for approval)
+**Current phase:** Phase 2 — Pure domain rules (In progress, started 2026-12-24)
 **Live address:** not deployed yet
 **Repository created:** yes (`https://github.com/ankit-5002/Twiggy_Genie.git`)
 
@@ -16,8 +16,8 @@ Build order: 0, 1, 2, 3, 4, 5, deploy (M1), 6, 7, 8, 9, 10.
 | Phase | Name | Done by | Status | Approved on |
 | --- | --- | --- | --- | --- |
 | 0 | Accounts and repository | Owner | Not started | |
-| 1 | Foundation | Agent | Ready for approval | |
-| 2 | Pure domain rules | Agent | Not started | |
+| 1 | Foundation | Agent | Approved | 2026-12-24 |
+| 2 | Pure domain rules | Agent | In progress | |
 | 3 | Accounts and tokens | Agent | Not started | |
 | 4 | Services and REST routes | Agent | Not started | |
 | 5 | The MCP server | Agent | Not started | |
@@ -153,7 +153,7 @@ Paste each phase report here, newest first, in the format from `AGENTS.md`.
 
 ```
 Phase 1: Foundation
-Status: Ready for approval
+Status: Approved (2026-12-24)
 Branch / last commit: phase-1-foundation, 079d8cd
 
 Implemented
@@ -214,6 +214,7 @@ Record at least one real failure and what was changed. The walkthrough asks for 
 
 | Date | Phase | Change |
 | --- | --- | --- |
+| 2026-12-24 | 2 | Phase 1 approved and merged to `main`; started Phase 2 on branch `phase-2-domain-rules`. |
 | 2026-12-24 | 1 | Ran `pnpm db:migrate` (20 tables + `orders_number_seq`) and `pnpm db:seed` twice on Neon (identical OK results); fixed blank-string defaults in `src/lib/config.ts` (`079d8cd`); tests 9/9 pass and `pnpm build` clean. Phase 1 ready for approval. |
 | 2026-12-24 | 1 | Built Phase 1 foundation: Next.js 16.5.3 scaffold, pinned exact versions, Zod config + `.env.example`, 20-table Drizzle schema + initial migration SQL, idempotent seed script + checks, CI workflow, DB-free `/api/health`, `NOTES.md`, unit tests (8/8 pass), and `pnpm build` green. Waiting for `.env.local` to run live Neon migrate & seed. |
 | 2026-12-24 | 1 | Initialized git (`main` + branch `phase-1-foundation`), added remote `origin`, inspected dataset (120 restaurants, 3,000 dishes, 46 base names, 9 closed, 8 flagged). |
