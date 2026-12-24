@@ -36,3 +36,9 @@ pnpm-debug.log*
 
 # Eval artifacts (local temp runs if any)
 evals/results/*.tmp.json
+
+NOTES.md
+instruction.md
+PROGRESS.md
+AGENTS.md
+docs/
