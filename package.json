@@ -16,9 +16,11 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
-    "db:seed": "tsx scripts/seed.ts"
+    "db:seed": "tsx scripts/seed.ts",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "@neondatabase/serverless": "1.2.2",
     "better-auth": "1.7.32",
     "class-variance-authority": "0.7.1",
@@ -26,6 +28,7 @@
     "dotenv": "18.0.10",
     "drizzle-orm": "0.45.4",
     "lucide-react": "1.96.0",
+    "mcp-handler": "2.6.0",
     "next": "16.5.3",
     "pg": "8.23.1",
     "react": "19.3.1",
