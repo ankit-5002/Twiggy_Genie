@@ -3,7 +3,7 @@
 The coding agent keeps this file current: update it each time a task finishes. Only the owner can mark a phase `Approved`. The rules are in `AGENTS.md`.
 
 **Last updated:** 2026-12-24
-**Current phase:** Phase 2 — Pure domain rules (In progress, started 2026-12-24)
+**Current phase:** Phase 2 — Pure domain rules (Ready for approval)
 **Live address:** not deployed yet
 **Repository created:** yes (`https://github.com/ankit-5002/Twiggy_Genie.git`)
 
@@ -17,7 +17,7 @@ Build order: 0, 1, 2, 3, 4, 5, deploy (M1), 6, 7, 8, 9, 10.
 | --- | --- | --- | --- | --- |
 | 0 | Accounts and repository | Owner | Not started | |
 | 1 | Foundation | Agent | Approved | 2026-12-24 |
-| 2 | Pure domain rules | Agent | In progress | |
+| 2 | Pure domain rules | Agent | Ready for approval | |
 | 3 | Accounts and tokens | Agent | Not started | |
 | 4 | Services and REST routes | Agent | Not started | |
 | 5 | The MCP server | Agent | Not started | |
@@ -49,15 +49,15 @@ Tick a task only when its “Done when” line from `docs/06-implementation-plan
 - [x] `NOTES.md`
 
 ### Phase 2: pure domain rules
-- [ ] Constants and types (diets, 7 allergens, 6 cities, error codes)
-- [ ] Alias normalisation for allergens, diets and cities
-- [ ] `checkDish` with the exhaustive 3,000-dish test
-- [ ] `sanitizeUntrusted` (8 flagged, 112 clean)
-- [ ] `computeBill`
-- [ ] ETA calculation
-- [ ] Order timeline and `orderStatus`
-- [ ] Confirmation helpers (id, cart hash, expiry)
-- [ ] Token helpers
+- [x] Constants and types (diets, 7 allergens, 6 cities, error codes)
+- [x] Alias normalisation for allergens, diets and cities
+- [x] `checkDish` with the exhaustive 3,000-dish test
+- [x] `sanitizeUntrusted` (8 flagged, 112 clean)
+- [x] `computeBill`
+- [x] ETA calculation
+- [x] Order timeline and `orderStatus`
+- [x] Confirmation helpers (id, cart hash, expiry)
+- [x] Token helpers
 
 ### Phase 3: accounts and tokens
 - [ ] Better Auth (email and password, Google when keys exist, `is_eval`)
@@ -145,11 +145,60 @@ Tick a task only when its “Done when” line from `docs/06-implementation-plan
 
 | Phase | Date | typecheck | lint | tests (pass / fail / skip) | Phase checks | Live smoke |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2 | 2026-12-24 | pass | pass | 81 / 0 / 0 | all 9 Phase 2 checks pass (incl. 84,000 exhaustive `checkDish` checks, 8/112 sanitize check, domain purity test) | n/a (pre-M1) |
 | 1 | 2026-12-24 | pass | pass | 9 / 0 / 0 | migrate (20 tables + seq), seed x2 (6/120/3000, 9 closed, 8 flagged), build pass; remote CI pending push | n/a (pre-M1) |
 
 ## Phase reports
 
 Paste each phase report here, newest first, in the format from `AGENTS.md`.
+
+```
+Phase 2: Pure domain rules
+Status: Ready for approval
+Branch / last commit: phase-2-domain-rules, 4e591aa
+
+Implemented
+- Added src/domain/constants.ts with diets, veg types, 7 allergens, 6 cities, token kinds, order/lifecycle statuses, all 18 TRD error codes, and shared defaults; updated src/db/seed-helpers.ts to import ALLERGEN_SET from it.
+- Added alias normalisation (allergens incl. Hinglish words like moongfali/anda/kaju/doodh/maida/jhinga, diets, cities, search query aliases) and checkDish(dish, ctx) in src/domain/rules.ts; unknown allergens are preserved as custom avoid-terms and never throw.
+- Verified sanitizeUntrusted(text) in src/domain/sanitize.ts against all 120 restaurant descriptions (8 flagged, 112 clean) and 10 extra injection/markup/control/truncation cases.
+- Added src/domain/pricing.ts (computeBill, resolveEffectiveLimit) using whole rupees, empty-cart zeros, rounding, budget/maxTotal comparison, and strict > ₹2,000 high-value boundary.
+- Added src/domain/eta.ts (haversineDistanceKm, computeTravelMinutes, computeEtaMinutes, computeCartEtaMinutes, resolveCustomerLocation).
+- Added src/domain/lifecycle.ts (buildOrderTimeline, orderStatus, canCancelOrder, computeMinutesRemaining, getReachedOrderEvents).
+- Added src/domain/confirmation.ts (generateConfirmationId, generateAcknowledgementId, computeCartHash, computeConfirmationExpiry, isConfirmationExpired).
+- Added src/domain/tokens.ts (generateBearerToken, generateOpaqueId, hashToken, hashWithSalt, computeTokenExpiry) and barrel src/domain/index.ts.
+- Added static purity test (tests/unit/domain-purity.test.ts) confirming src/domain never imports DB, Next.js, outer layers, or fetch.
+
+Not done (and why)
+- nothing
+
+Test results
+- pnpm typecheck: pass
+- pnpm lint: pass
+- pnpm test: passed 81, failed 0, skipped 0 (10 test files, 440 ms)
+- Phase checks:
+  - Constants and error codes (tests/unit/domain-rules.test.ts): pass (18 TRD error codes, 4 diets, 7 allergens, 6 cities)
+  - Alias normalisation table-driven tests + unknown words (tests/unit/domain-rules.test.ts): pass
+  - Exhaustive checkDish (tests/unit/domain-rules.test.ts): pass (all 3,000 dishes x 4 diets x 7 allergens = 84,000 checks match independent brute-force predicate, plus Chicken Kathi Roll + egg, veg/jain egg blocks, non-jain veg block, custom avoid-terms)
+  - sanitizeUntrusted (tests/unit/domain-sanitize.test.ts): pass (8 flagged IDs exact match, 112 clean, 10 extra injection patterns)
+  - computeBill (tests/unit/domain-pricing.test.ts): pass (empty cart, 5% GST rounding, ₹280 food + fees > ₹300 limit, limit == total, ₹1,999 / ₹2,000 / ₹2,001 high-value boundaries)
+  - ETA (tests/unit/domain-eta.test.ts): pass (known haversine distance, zero distance, longest prep time, city-centre fallback)
+  - Order timeline & status (tests/unit/domain-lifecycle.test.ts): pass (all -1ms / exact / +1ms boundaries, cancel before/after out_for_delivery_at, CANCELLED wins, changed SIM_SPEED, remaining minutes)
+  - Confirmation helpers (tests/unit/domain-confirmation-tokens.test.ts): pass (order-independent hash, every field mutation changes hash, cnf_/ack_ prefixes, expiry boundaries)
+  - Token helpers (tests/unit/domain-confirmation-tokens.test.ts): pass (tw_ + 32 random bytes base64url = 46 chars, stable 64-char SHA-256 hash, salted hash, eval 30d / user 90d / session 15m expiry)
+  - Domain purity (tests/unit/domain-purity.test.ts): pass
+- Live check (from M1): n/a (before Milestone M1)
+
+Decisions and deviations
+- Kept pure travel time separate from handover minutes in computeEtaMinutes (travelMinutes = ceil(d/v * 60), etaMinutes = prepMinutes + travelMinutes + handoverMin) so the TRD ETA formula and order simulator travel duration stay exact without double-counting handover.
+- Scaled computeMinutesRemaining linearly from remaining simulator time back to real etaMinutes so customer-facing countdown stays in real minutes (from etaMinutes down to 0).
+- Added src/domain/index.ts barrel export and static purity test.
+
+Risks and open items for the next phase
+- Phase 3 installs Better Auth; verify its exact Drizzle adapter table/column names against our schema (keeping user.is_eval) and record confirmed version in NOTES.md.
+- Reminder: check GitHub Actions status on main from the Phase 1 push.
+
+Please review and reply "approved" to continue, or tell me what to change.
+```
 
 ```
 Phase 1: Foundation
@@ -200,7 +249,7 @@ Please review and reply "approved" to continue, or tell me what to change.
 
 ## Blockers and questions for the owner
 
-_None — Phase 1 is ready for owner review and `"approved"`._
+_None — Phase 2 is ready for owner review and `"approved"`._
 
 ## Eval failures and fixes
 
@@ -214,6 +263,7 @@ Record at least one real failure and what was changed. The walkthrough asks for 
 
 | Date | Phase | Change |
 | --- | --- | --- |
+| 2026-12-24 | 2 | Implemented all pure `src/domain/` modules + barrel export + purity test + 84,000-check exhaustive `checkDish` test (`4e591aa`); 81/81 tests pass. Phase 2 ready for approval. |
 | 2026-12-24 | 2 | Phase 1 approved and merged to `main`; started Phase 2 on branch `phase-2-domain-rules`. |
 | 2026-12-24 | 1 | Ran `pnpm db:migrate` (20 tables + `orders_number_seq`) and `pnpm db:seed` twice on Neon (identical OK results); fixed blank-string defaults in `src/lib/config.ts` (`079d8cd`); tests 9/9 pass and `pnpm build` clean. Phase 1 ready for approval. |
 | 2026-12-24 | 1 | Built Phase 1 foundation: Next.js 16.5.3 scaffold, pinned exact versions, Zod config + `.env.example`, 20-table Drizzle schema + initial migration SQL, idempotent seed script + checks, CI workflow, DB-free `/api/health`, `NOTES.md`, unit tests (8/8 pass), and `pnpm build` green. Waiting for `.env.local` to run live Neon migrate & seed. |

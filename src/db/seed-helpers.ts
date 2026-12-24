@@ -1,14 +1,5 @@
+import { ALLERGEN_SET } from "@/domain/constants";
 import { sanitizeUntrusted } from "@/domain/sanitize";
-
-export const ALLOWED_ALLERGENS = new Set([
-  "dairy",
-  "gluten",
-  "soy",
-  "peanut",
-  "tree_nut",
-  "egg",
-  "shellfish",
-]);
 
 export const EXPECTED_CLOSED_IDS = [
   "R013",
@@ -286,7 +277,7 @@ export function verifySeedData(
       otherCategoryDishes.push(`${d.id}:${d.baseName}`);
     }
     for (const allergen of d.allergens) {
-      if (!ALLOWED_ALLERGENS.has(allergen)) {
+      if (!ALLERGEN_SET.has(allergen as never)) {
         invalidAllergens.push(`${d.id}:${allergen}`);
       }
     }
