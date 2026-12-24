@@ -3,7 +3,7 @@
 The coding agent keeps this file current: update it each time a task finishes. Only the owner can mark a phase `Approved`. The rules are in `AGENTS.md`.
 
 **Last updated:** 2026-12-24
-**Current phase:** Phase 3 — Accounts and tokens (In progress, started 2026-12-24)
+**Current phase:** Phase 3 — Accounts and tokens (Ready for approval)
 **Live address:** not deployed yet
 **Repository created:** yes (`https://github.com/ankit-5002/Twiggy_Genie.git`)
 
@@ -18,7 +18,7 @@ Build order: 0, 1, 2, 3, 4, 5, deploy (M1), 6, 7, 8, 9, 10.
 | 0 | Accounts and repository | Owner | Not started | |
 | 1 | Foundation | Agent | Approved | 2026-12-24 |
 | 2 | Pure domain rules | Agent | Approved | 2026-12-24 |
-| 3 | Accounts and tokens | Agent | In progress | |
+| 3 | Accounts and tokens | Agent | Ready for approval | |
 | 4 | Services and REST routes | Agent | Not started | |
 | 5 | The MCP server | Agent | Not started | |
 | M1 | First deploy (after phase 5) | Agent and owner | Not started | |
@@ -60,13 +60,13 @@ Tick a task only when its “Done when” line from `docs/06-implementation-plan
 - [x] Token helpers
 
 ### Phase 3: accounts and tokens
-- [ ] Better Auth (email and password, Google when keys exist, `is_eval`)
-- [ ] Profile service and `PUT /api/profile`
-- [ ] Token service (create, verify, list, revoke)
-- [ ] Rate-limit service
-- [ ] `POST /api/eval/token` with lazy cleanup
-- [ ] Connect-screen token routes
-- [ ] Caller helpers (cookie and bearer)
+- [x] Better Auth (email and password, Google when keys exist, `is_eval`)
+- [x] Profile service and `GET`/`PATCH /api/me/profile`
+- [x] Token service (create, verify, list, revoke)
+- [x] Rate-limit service
+- [x] `POST /api/eval/token` with lazy cleanup
+- [x] Connect-screen token routes
+- [x] Caller helpers (cookie and bearer)
 
 ### Phase 4: services and REST routes
 - [ ] Catalogue service (search, menu, hidden counts, cache)
@@ -145,12 +145,58 @@ Tick a task only when its “Done when” line from `docs/06-implementation-plan
 
 | Phase | Date | typecheck | lint | tests (pass / fail / skip) | Phase checks | Live smoke |
 | --- | --- | --- | --- | --- | --- | --- |
+| 3 | 2026-12-24 | pass | pass | 90 / 0 / 0 | all 7 Phase 3 checks pass on real Neon DB + `pnpm build` clean | n/a (pre-M1) |
 | 2 | 2026-12-24 | pass | pass | 81 / 0 / 0 | all 9 Phase 2 checks pass (incl. 84,000 exhaustive `checkDish` checks, 8/112 sanitize check, domain purity test) | n/a (pre-M1) |
 | 1 | 2026-12-24 | pass | pass | 9 / 0 / 0 | migrate (20 tables + seq), seed x2 (6/120/3000, 9 closed, 8 flagged), build pass; remote CI pending push | n/a (pre-M1) |
 
 ## Phase reports
 
 Paste each phase report here, newest first, in the format from `AGENTS.md`.
+
+```
+Phase 3: Accounts and tokens
+Status: Ready for approval
+Branch / last commit: phase-3-accounts-tokens, 4a243f0
+
+Implemented
+- Installed and pinned better-auth@1.7.32; confirmed core schema (user, session, account, verification) matches src/db/schema.ts with zero migration changes needed.
+- Added Better Auth server/client config (src/lib/auth.ts, src/lib/auth-client.ts) and app/api/auth/[...all]/route.ts with email/password (min 8 chars), optional Google OAuth when keys exist, user.isEval (input: false), automatic profile row creation on sign-up, and HttpOnly / SameSite=Lax / Secure (HTTPS) cookies.
+- Added src/services/errors.ts, src/services/profile.ts (ensureProfile, getProfile, saveProfile), and GET/PATCH /api/me/profile.
+- Added src/services/tokens.ts (createToken, verifyToken with 60s last_used_at throttle, listTokens excluding tokenHash, revokeToken) and Connect token routes (GET/POST/DELETE /api/me/tokens and DELETE /api/me/tokens/[id]).
+- Added atomic Postgres rate limiter (src/services/rate-limit.ts), lazy cleanup (src/services/cleanup.ts), and eval-token issuance (src/services/eval-token.ts + POST /api/eval/token).
+- Added caller and route helpers (src/lib/caller.ts, src/lib/api-error.ts) with same-origin check on cookie mutations.
+- Updated NOTES.md with confirmed better-auth@1.7.32 details.
+
+Not done (and why)
+- nothing
+
+Test results
+- pnpm typecheck: pass
+- pnpm lint: pass
+- pnpm test: passed 90, failed 0, skipped 0 (12 test files, 4.63s; includes real Neon integration suite)
+- pnpm build: pass (routes: /, /_not-found, /api/auth/[...all], /api/eval/token, /api/health, /api/me/profile, /api/me/tokens, /api/me/tokens/[id])
+- Phase checks:
+  - Better Auth sign-up/login/logout, is_eval=false, HttpOnly/Secure/SameSite=Lax cookies (tests/integration/phase3-auth-tokens.test.ts): pass
+  - Profile validation, alias normalisation, custom avoid-terms, onboarded_at (tests/integration/phase3-auth-tokens.test.ts): pass
+  - Token create/verify/list/revoke, SHA-256 at rest, identical null failure for missing/revoked/expired, cross-user isolation (tests/integration/phase3-auth-tokens.test.ts): pass
+  - Rate limit 300 allowed / 301st refused, separate keys isolated (tests/integration/phase3-auth-tokens.test.ts): pass
+  - issueEvalToken for all 4 diets, unknown allergen kept, invalid diet/city rejected with 400, lazy cleanup deletes >7d eval user (tests/integration/phase3-auth-tokens.test.ts): pass
+  - Caller helpers, bearer extraction, same-origin check, IP hashing, window rounding (tests/unit/caller.test.ts): pass
+- Live check (from M1): n/a (before Milestone M1)
+
+Decisions and deviations
+- Removed fieldName: "is_eval" from Better Auth additionalFields because Better Auth matches Drizzle JS property names (isEval), which Drizzle maps to SQL column is_eval.
+- Used GET/PATCH /api/me/profile (owner-confirmed TRD convention) instead of Plan's PUT /api/profile.
+- Used dynamic getAuth() inside route handlers so next build never initializes auth/DB at static build time.
+- Added DELETE /api/me/tokens/[id] alongside DELETE /api/me/tokens?id=... for clean REST ergonomics.
+- Left owner's local unstaged edit to .gitignore untouched.
+
+Risks and open items for the next phase
+- Phase 4 builds the Commerce services, REST routes, atomic place_order confirmation consume, race test, and SSE order stream.
+- Reminder: check owner's local .gitignore edit (it lists NOTES.md, instruction.md, PROGRESS.md, AGENTS.md, docs/, which are already tracked in git).
+
+Please review and reply "approved" to continue, or tell me what to change.
+```
 
 ```
 Phase 2: Pure domain rules
@@ -249,7 +295,7 @@ Please review and reply "approved" to continue, or tell me what to change.
 
 ## Blockers and questions for the owner
 
-_None — Phase 2 is ready for owner review and `"approved"`._
+_None — Phase 3 is ready for owner review and `"approved"`._
 
 ## Eval failures and fixes
 
@@ -263,6 +309,7 @@ Record at least one real failure and what was changed. The walkthrough asks for 
 
 | Date | Phase | Change |
 | --- | --- | --- |
+| 2026-12-24 | 3 | Implemented Better Auth 1.7.32, profile/token/rate-limit/cleanup/eval-token services, caller helpers, and API routes (`4a243f0`); 90/90 tests pass (incl. Neon integration tests) and `pnpm build` clean. Phase 3 ready for approval. |
 | 2026-12-24 | 3 | Phase 2 approved and merged to `main`; started Phase 3 on branch `phase-3-accounts-tokens`. |
 | 2026-12-24 | 2 | Implemented all pure `src/domain/` modules + barrel export + purity test + 84,000-check exhaustive `checkDish` test (`4e591aa`); 81/81 tests pass. Phase 2 ready for approval. |
 | 2026-12-24 | 2 | Phase 1 approved and merged to `main`; started Phase 2 on branch `phase-2-domain-rules`. |
