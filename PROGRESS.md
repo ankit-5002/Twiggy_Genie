@@ -2,10 +2,10 @@
 
 The coding agent keeps this file current: update it each time a task finishes. Only the owner can mark a phase `Approved`. The rules are in `AGENTS.md`.
 
-**Last updated:** not started
-**Current phase:** none
+**Last updated:** 2026-12-24
+**Current phase:** Phase 1 — Foundation (Ready for approval)
 **Live address:** not deployed yet
-**Repository created:** not yet (the owner creates it after the brief unlocks)
+**Repository created:** yes (`https://github.com/ankit-5002/Twiggy_Genie.git`)
 
 Status values: `Not started`, `In progress`, `Ready for approval`, `Approved`, `Blocked`.
 
@@ -16,7 +16,7 @@ Build order: 0, 1, 2, 3, 4, 5, deploy (M1), 6, 7, 8, 9, 10.
 | Phase | Name | Done by | Status | Approved on |
 | --- | --- | --- | --- | --- |
 | 0 | Accounts and repository | Owner | Not started | |
-| 1 | Foundation | Agent | Not started | |
+| 1 | Foundation | Agent | Ready for approval | |
 | 2 | Pure domain rules | Agent | Not started | |
 | 3 | Accounts and tokens | Agent | Not started | |
 | 4 | Services and REST routes | Agent | Not started | |
@@ -40,13 +40,13 @@ Tick a task only when its “Done when” line from `docs/06-implementation-plan
 - [ ] Keys collected: Gemini, Sarvam, Better Auth secret, Google OAuth client (can wait until phase 9)
 
 ### Phase 1: foundation
-- [ ] App scaffold (Next.js, TypeScript strict, pnpm, Tailwind, shadcn/ui, Vitest, ESLint)
-- [ ] Config module and `.env.example`
-- [ ] Database schema and first migration (20 tables)
-- [ ] Seed script and dataset under `data/` (seed checks pass, runs twice with the same result)
-- [ ] Continuous integration with a Postgres service container
-- [ ] `GET /api/health` without a database call
-- [ ] `NOTES.md`
+- [x] App scaffold (Next.js, TypeScript strict, pnpm, Tailwind, shadcn/ui, Vitest, ESLint)
+- [x] Config module and `.env.example`
+- [x] Database schema and first migration (20 tables created in Neon via `pnpm db:migrate`)
+- [x] Seed script and dataset under `data/` (seed checks pass; `pnpm db:seed` ran twice with identical result)
+- [~] Continuous integration with a Postgres service container (`.github/workflows/ci.yml` created; first remote GitHub Actions run pending push after approval)
+- [x] `GET /api/health` without a database call
+- [x] `NOTES.md`
 
 ### Phase 2: pure domain rules
 - [ ] Constants and types (diets, 7 allergens, 6 cities, error codes)
@@ -145,17 +145,62 @@ Tick a task only when its “Done when” line from `docs/06-implementation-plan
 
 | Phase | Date | typecheck | lint | tests (pass / fail / skip) | Phase checks | Live smoke |
 | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | |
+| 1 | 2026-12-24 | pass | pass | 9 / 0 / 0 | migrate (20 tables + seq), seed x2 (6/120/3000, 9 closed, 8 flagged), build pass; remote CI pending push | n/a (pre-M1) |
 
 ## Phase reports
 
 Paste each phase report here, newest first, in the format from `AGENTS.md`.
 
-_None yet._
+```
+Phase 1: Foundation
+Status: Ready for approval
+Branch / last commit: phase-1-foundation, 079d8cd
+
+Implemented
+- Scaffolded Next.js 16.5.3 App Router, React 19.3.1, TypeScript 5.9.3 (strict + noUncheckedIndexedAccess), Tailwind CSS v4, shadcn/ui config and design tokens, ESLint flat config, and Vitest 5.1.2 with pinned exact versions and the TRD folder layout.
+- Added Zod-validated config module (src/lib/config.ts), .env.example (names only), startup validation hook (instrumentation.ts), and DB-free GET /api/health.
+- Added full 20-table Drizzle schema (src/db/schema.ts), dual DB pool client (src/db/client.ts: Neon WebSocket pool for *.neon.tech, pg.Pool for local/CI Postgres), drizzle.config.ts, initial migration (drizzle/0000_skinny_hercules.sql), and scripts/migrate.ts.
+- Added idempotent seed script (scripts/seed.ts), dataset transform/verification helpers (src/db/seed-helpers.ts), and minimal shared injection detector (src/domain/sanitize.ts) used by the seed.
+- Added GitHub Actions CI workflow (.github/workflows/ci.yml) with postgres:16 service container and NOTES.md with confirmed library versions and decisions.
+- Fixed blank string handling in src/lib/config.ts after real .env.local testing showed empty values copied from .env.example bypassed Zod defaults.
+
+Not done (and why)
+- First remote GitHub Actions CI run: the workflow YAML is committed, and the first remote run will execute after this branch is approved, merged, and pushed to main.
+
+Test results
+- pnpm typecheck: pass
+- pnpm lint: pass
+- pnpm test: passed 9, failed 0, skipped 0 (config.test.ts: 6, seed-data.test.ts: 2, health.test.ts: 1)
+- Phase checks:
+  - Scaffold (`pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`): pass (Next.js 16.5.3 production build clean; /, /_not-found, /api/health)
+  - Config validation (`tests/unit/config.test.ts` + live `.env.local` check via `parseConfig`): pass
+  - `.env.local` git-ignored (`git check-ignore -v .env.local`): pass (`.gitignore:17:.env.local`)
+  - Schema & migration (`pnpm db:migrate` against Neon + table/sequence query via pooled `DATABASE_URL`): pass — 20 public tables (`account, api_tokens, cart_items, carts, cities, dishes, group_items, group_members, group_orders, order_confirmations, order_events, order_items, orders, profiles, rate_limits, restaurants, session, tool_calls, user, verification`) and sequence `orders_number_seq`
+  - Seed script (`pnpm db:seed && pnpm db:seed` against Neon): pass — both runs printed identical output: `Seed OK: 6 cities, 120 restaurants, 3000 dishes.`, `Closed (9): R013, R026, R039, R052, R065, R078, R091, R104, R117`, `Flagged descriptions (8): R007, R023, R041, R058, R077, R096, R111, R118`
+  - Health route (`tests/unit/health.test.ts` with `DATABASE_URL` deleted): pass — HTTP 200 `{ ok: true }`
+  - `NOTES.md`: pass — exists with exact pinned versions and decisions
+- Live check (from M1): n/a (before Milestone M1)
+
+Decisions and deviations
+- Pinned TypeScript 5.9.3 (instead of 7.x) and ESLint 9.39.5 because eslint-config-next@16.5.3 peer dependency requires TypeScript <6.1.0.
+- Used `allowBuilds` in `pnpm-workspace.yaml` because pnpm 12.30.1 ignores `pnpm.onlyBuiltDependencies` in `package.json`.
+- Dual pool driver in `src/db/client.ts`: `@neondatabase/serverless` WebSocket Pool for Neon (`*.neon.tech`) and `pg.Pool` for standard TCP Postgres (CI `postgres:16` service container).
+- Owner confirmed `GET`/`PATCH /api/me/profile`, `DATABASE_URL_DIRECT`, and `IP_HASH_SALT`.
+- Verified `data/dishes.json` has 46 unique base names (matches Backend Schema, vs 47 mentioned in TRD).
+- Added minimal `src/domain/sanitize.ts` in Phase 1 because Backend Schema requires `scripts/seed.ts` to run the shared sanitiser when setting `restaurants.description_flagged`. Full Phase 2 tests over all 120 restaurants and extra patterns remain in Phase 2.
+- Added `emptyToUndefined` preprocessing in `src/lib/config.ts` so blank optional entries copied from `.env.example` resolve to defaults while required keys still fail fast.
+
+Risks and open items for the next phase
+- First remote CI run will verify `.github/workflows/ci.yml` once pushed to GitHub after approval.
+- Brief unlock date can still be noted in `NOTES.md` before final submission.
+- Better Auth (Phase 3) may require confirming exact column names against the installed Better Auth version.
+
+Please review and reply "approved" to continue, or tell me what to change.
+```
 
 ## Blockers and questions for the owner
 
-_None yet._
+_None — Phase 1 is ready for owner review and `"approved"`._
 
 ## Eval failures and fixes
 
@@ -169,4 +214,6 @@ Record at least one real failure and what was changed. The walkthrough asks for 
 
 | Date | Phase | Change |
 | --- | --- | --- |
-| | | |
+| 2026-12-24 | 1 | Ran `pnpm db:migrate` (20 tables + `orders_number_seq`) and `pnpm db:seed` twice on Neon (identical OK results); fixed blank-string defaults in `src/lib/config.ts` (`079d8cd`); tests 9/9 pass and `pnpm build` clean. Phase 1 ready for approval. |
+| 2026-12-24 | 1 | Built Phase 1 foundation: Next.js 16.5.3 scaffold, pinned exact versions, Zod config + `.env.example`, 20-table Drizzle schema + initial migration SQL, idempotent seed script + checks, CI workflow, DB-free `/api/health`, `NOTES.md`, unit tests (8/8 pass), and `pnpm build` green. Waiting for `.env.local` to run live Neon migrate & seed. |
+| 2026-12-24 | 1 | Initialized git (`main` + branch `phase-1-foundation`), added remote `origin`, inspected dataset (120 restaurants, 3,000 dishes, 46 base names, 9 closed, 8 flagged). |
