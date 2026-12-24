@@ -1,79 +1,61 @@
-# Your Steps Right Now (Before Phase 1)
+# Your Steps Right Now (Finish Phase 1 Database Check)
 
-This file only shows what **you** need to do **right now**. As we finish each phase, I will update this file with the simple steps for the next phase.
+All Phase 1 code is built and passing locally (`typecheck`, `lint`, `test`, and `build`).
+To finish the **two live database checks** (`pnpm db:migrate` and `pnpm db:seed` twice), follow these simple steps to connect your **Neon** database.
 
-> **Important:** Never paste passwords, API keys, or secret URLs into chat or git.
-
----
-
-## Step 1: Check Node.js and pnpm on your Mac
-
-1. Open the **Terminal** app (or the terminal inside your editor).
-2. Type this and press Enter:
-   ```bash
-   node -v
-   ```
-   - You should see something starting with `v22.` (for example, `v22.14.0`).
-   - If you see an older version or "command not found", install Node.js **22 LTS** from [https://nodejs.org](https://nodejs.org), then restart Terminal and run `node -v` again.
-3. Next, type this and press Enter:
-   ```bash
-   pnpm -v
-   ```
-   - You should see a version number (like `9.x` or `10.x`).
-   - If it says "command not found", run:
-     ```bash
-     corepack enable
-     corepack prepare pnpm@latest --activate
-     ```
-     Then run `pnpm -v` again.
+> **Important:** Never paste your database URLs or secrets in chat or commit `.env.local` to git. `.env.local` is already ignored by git.
 
 ---
 
-## Step 2: Set up one Postgres database (pick A or B)
+## Step 1: Create your `.env.local` file
 
-In Phase 1, I will build the database tables (20 tables) and load the restaurant/dish data into a test database. Pick **whichever option is easier for you**:
+In your terminal (inside `/Users/asur/Desktop/twiggy-genie`), copy the example file:
 
-### Option A: Neon (easiest — works in your browser, nothing to install)
-1. Go to [https://neon.com](https://neon.com) and create a free account (or sign in).
-2. Click **Create Project** (name it `twiggy-genie`).
-3. Pick the closest region to India that is offered (Mumbai if available, otherwise Singapore).
-4. On the project dashboard, click **Connect**.
-5. Save these **two** connection strings somewhere safe on your computer (like a private note — do **not** paste them in chat):
-   - **Pooled connection string** (has `-pooler` in the link) — turn **Connection pooling** ON to copy this one.
-   - **Direct connection string** (does **not** have `-pooler` in the link) — turn **Connection pooling** OFF to copy this one.
-6. That's it! Later in Phase 1, I will create a `.env.example` file and tell you exactly where to paste those two links into your private `.env.local` file.
+```bash
+cp .env.example .env.local
+```
 
-### Option B: Docker on your Mac (only if you already have Docker Desktop)
-1. Make sure **Docker Desktop** is open and running.
-2. Run this one command in Terminal:
-   ```bash
-   docker run --name twiggy-pg \
-     -e POSTGRES_PASSWORD=postgres \
-     -e POSTGRES_DB=twiggy \
-     -p 5432:5432 -d postgres:16
-   ```
-3. Your database link will simply be:
-   `postgresql://postgres:postgres@localhost:5432/twiggy`
+## Step 2: Generate a random secret for `BETTER_AUTH_SECRET`
 
----
+Run this command and copy the random text it prints:
 
-## Step 3: Reply `"go"` with 3 quick answers
+```bash
+openssl rand -base64 32
+```
 
-When you're ready for me to start **Phase 1**, reply in the chat with:
+## Step 3: Copy your 2 Neon connection strings
 
-1. **Which database:** `Neon` or `Docker` (whichever you picked in Step 2).
-2. **GitHub repo (optional right now):** If you create an empty **public** repo at [https://github.com/new](https://github.com/new) (no README / `.gitignore` / license), share its URL and I'll know it exists. Note: per `AGENTS.md`, I still won't push to `main` until you approve each phase.
-3. **Small doc choices:** `yes` — okay to use:
-   - `GET` / `PATCH /api/me/profile` for editing the user profile
-   - `DATABASE_URL_DIRECT` for running database migrations
-   - `IP_HASH_SALT` for safely hashing IP addresses in rate limits
+1. Open [https://console.neon.tech](https://console.neon.tech) and open your project (`twiggy-genie`).
+2. Click the **Connect** button.
+3. Copy the **Pooled** connection string (toggle **Connection pooling** ON — the link contains `-pooler`).
+4. Copy the **Direct** connection string (toggle **Connection pooling** OFF — no `-pooler`).
+
+## Step 4: Paste them into `.env.local`
+
+Open `.env.local` in your editor and fill in these lines (leave the rest blank for now):
+
+```text
+DATABASE_URL=<paste your Neon POOLED link here>
+DATABASE_URL_DIRECT=<paste your Neon DIRECT link here>
+APP_URL=http://localhost:3000
+BETTER_AUTH_URL=http://localhost:3000
+BETTER_AUTH_SECRET=<paste the random text from Step 2>
+```
+
+Save the file.
+
+## Step 5: Tell me `"env ready"`
+
+Reply **`"env ready"`** in chat (without pasting any links or secrets). I will run:
+- `pnpm db:migrate` (creates all 20 tables in Neon)
+- `pnpm db:seed` **twice** (loads 120 restaurants & 3,000 dishes and checks everything matches)
+- Update the Phase 1 report with the real output, then wait for your `"approved"`.
 
 ---
 
 ## You do NOT need these yet
 
-I will tell you step-by-step when each one is needed:
-- Vercel account & deployment (after Phase 5)
+- Vercel deployment (we'll do that after Phase 5)
 - Gemini API key (Phase 8)
 - Sarvam AI voice key (Phase 9)
 - Google OAuth login keys (Phase 9, optional)

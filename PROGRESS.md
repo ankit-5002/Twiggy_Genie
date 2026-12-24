@@ -2,10 +2,10 @@
 
 The coding agent keeps this file current: update it each time a task finishes. Only the owner can mark a phase `Approved`. The rules are in `AGENTS.md`.
 
-**Last updated:** not started
-**Current phase:** none
+**Last updated:** 2026-12-24
+**Current phase:** Phase 1 — Foundation (In progress, started 2026-12-24)
 **Live address:** not deployed yet
-**Repository created:** not yet (the owner creates it after the brief unlocks)
+**Repository created:** yes (`https://github.com/ankit-5002/Twiggy_Genie.git`)
 
 Status values: `Not started`, `In progress`, `Ready for approval`, `Approved`, `Blocked`.
 
@@ -16,7 +16,7 @@ Build order: 0, 1, 2, 3, 4, 5, deploy (M1), 6, 7, 8, 9, 10.
 | Phase | Name | Done by | Status | Approved on |
 | --- | --- | --- | --- | --- |
 | 0 | Accounts and repository | Owner | Not started | |
-| 1 | Foundation | Agent | Not started | |
+| 1 | Foundation | Agent | In progress | |
 | 2 | Pure domain rules | Agent | Not started | |
 | 3 | Accounts and tokens | Agent | Not started | |
 | 4 | Services and REST routes | Agent | Not started | |
@@ -40,13 +40,13 @@ Tick a task only when its “Done when” line from `docs/06-implementation-plan
 - [ ] Keys collected: Gemini, Sarvam, Better Auth secret, Google OAuth client (can wait until phase 9)
 
 ### Phase 1: foundation
-- [ ] App scaffold (Next.js, TypeScript strict, pnpm, Tailwind, shadcn/ui, Vitest, ESLint)
-- [ ] Config module and `.env.example`
-- [ ] Database schema and first migration (20 tables)
-- [ ] Seed script and dataset under `data/` (seed checks pass, runs twice with the same result)
-- [ ] Continuous integration with a Postgres service container
-- [ ] `GET /api/health` without a database call
-- [ ] `NOTES.md`
+- [x] App scaffold (Next.js, TypeScript strict, pnpm, Tailwind, shadcn/ui, Vitest, ESLint)
+- [x] Config module and `.env.example`
+- [~] Database schema and first migration (20 tables generated in `drizzle/0000_skinny_hercules.sql`; waiting for `.env.local` to run `pnpm db:migrate` against Neon)
+- [~] Seed script and dataset under `data/` (dataset & seed checks pass in Vitest; waiting for `.env.local` to run `pnpm db:seed` twice against Neon)
+- [~] Continuous integration with a Postgres service container (`.github/workflows/ci.yml` created; remote run pending push)
+- [x] `GET /api/health` without a database call
+- [x] `NOTES.md`
 
 ### Phase 2: pure domain rules
 - [ ] Constants and types (diets, 7 allergens, 6 cities, error codes)
@@ -145,7 +145,7 @@ Tick a task only when its “Done when” line from `docs/06-implementation-plan
 
 | Phase | Date | typecheck | lint | tests (pass / fail / skip) | Phase checks | Live smoke |
 | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | |
+| 1 | 2026-12-24 | pass | pass | 8 / 0 / 0 | pending Neon `db:migrate` + `db:seed` x2 | n/a (pre-M1) |
 
 ## Phase reports
 
@@ -155,7 +155,7 @@ _None yet._
 
 ## Blockers and questions for the owner
 
-_None yet._
+- **Phase 1 live DB check:** Please follow [instruction.md](instruction.md) to create `.env.local` with your Neon `DATABASE_URL` (pooled), `DATABASE_URL_DIRECT` (direct), and `BETTER_AUTH_SECRET`, then reply `"env ready"` so I can run `pnpm db:migrate` and `pnpm db:seed` twice against Neon.
 
 ## Eval failures and fixes
 
@@ -169,4 +169,5 @@ Record at least one real failure and what was changed. The walkthrough asks for 
 
 | Date | Phase | Change |
 | --- | --- | --- |
-| | | |
+| 2026-12-24 | 1 | Built Phase 1 foundation: Next.js 16.5.3 scaffold, pinned exact versions, Zod config + `.env.example`, 20-table Drizzle schema + initial migration SQL, idempotent seed script + checks, CI workflow, DB-free `/api/health`, `NOTES.md`, unit tests (8/8 pass), and `pnpm build` green. Waiting for `.env.local` to run live Neon migrate & seed. |
+| 2026-12-24 | 1 | Initialized git (`main` + branch `phase-1-foundation`), added remote `origin`, inspected dataset (120 restaurants, 3,000 dishes, 46 base names, 9 closed, 8 flagged). |

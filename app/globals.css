@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+:root {
+  --brand: #d4400c;
+  --brand-hover: #b8350a;
+  --brand-tint: #fff1ea;
+  --ink: #1f2328;
+  --ink-muted: #5b6470;
+  --line: #e5e7eb;
+  --surface: #ffffff;
+  --surface-warm: #f7f5f2;
+  --veg: #0f8a3c;
+  --egg: #c77700;
+  --nonveg: #9b2c1b;
+  --success: #1e7a3a;
+  --success-tint: #e7f6ec;
+  --warning: #8a5a00;
+  --warning-tint: #fff4d6;
+  --error: #b42318;
+  --error-tint: #feecea;
+  --blocked: #5b6470;
+  --blocked-tint: #f1f3f5;
+
+  /* shadcn/ui variable mapping */
+  --background: var(--surface);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --muted: var(--surface-warm);
+  --muted-foreground: var(--ink-muted);
+  --border: var(--line);
+  --destructive: var(--error);
+  --radius: 10px;
+}
+
+body {
+  background-color: var(--surface);
+  color: var(--ink);
+}
