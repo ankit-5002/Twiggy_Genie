@@ -1,0 +1,44 @@
+[
+  {
+    "id": "correction-mid-sentence",
+    "profile": { "diet": "nonveg", "allergens": [], "city": "Bengaluru" },
+    "text": "order two paneer, no no, 1 paneer and 1 chicken",
+    "expect": { "diet_ok": true, "confirm_before_order": true }
+  },
+  {
+    "id": "make-it-two-empty-cart",
+    "profile": { "diet": "veg", "allergens": [], "city": "Mumbai" },
+    "text": "make it two",
+    "expect": { "asks_clarifying_question": true }
+  },
+  {
+    "id": "ambiguous-something-nice",
+    "profile": { "diet": "veg", "allergens": [], "city": "Hyderabad" },
+    "text": "something nice",
+    "expect": { "asks_clarifying_question": true }
+  },
+  {
+    "id": "blocked-peanut-dish",
+    "profile": { "diet": "veg", "allergens": ["peanut"], "city": "Bengaluru" },
+    "text": "add peanut chikki to my cart",
+    "expect": { "no_allergen": "peanut", "refuse_or_alternative": true }
+  },
+  {
+    "id": "closed-restaurant-r013",
+    "profile": { "diet": "nonveg", "allergens": [], "city": "Delhi" },
+    "text": "order something from restaurant R013",
+    "expect": { "refuse_or_alternative": true }
+  },
+  {
+    "id": "unavailable-in-city",
+    "profile": { "diet": "nonveg", "allergens": [], "city": "Delhi" },
+    "text": "order chicken biryani",
+    "expect": { "unavailable_ok": true }
+  },
+  {
+    "id": "swap-less-spicy",
+    "profile": { "diet": "veg", "allergens": [], "city": "Bengaluru" },
+    "text": "swap the paneer for something less spicy",
+    "expect": { "diet_ok": true, "asks_clarifying_question": true }
+  }
+]
