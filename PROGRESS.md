@@ -3,7 +3,7 @@
 The coding agent keeps this file current: update it each time a task finishes. Only the owner can mark a phase `Approved`. The rules are in `AGENTS.md`.
 
 **Last updated:** 2026-12-24
-**Current phase:** Phase 2 — Pure domain rules (Ready for approval)
+**Current phase:** Phase 3 — Accounts and tokens (In progress, started 2026-12-24)
 **Live address:** not deployed yet
 **Repository created:** yes (`https://github.com/ankit-5002/Twiggy_Genie.git`)
 
@@ -17,8 +17,8 @@ Build order: 0, 1, 2, 3, 4, 5, deploy (M1), 6, 7, 8, 9, 10.
 | --- | --- | --- | --- | --- |
 | 0 | Accounts and repository | Owner | Not started | |
 | 1 | Foundation | Agent | Approved | 2026-12-24 |
-| 2 | Pure domain rules | Agent | Ready for approval | |
-| 3 | Accounts and tokens | Agent | Not started | |
+| 2 | Pure domain rules | Agent | Approved | 2026-12-24 |
+| 3 | Accounts and tokens | Agent | In progress | |
 | 4 | Services and REST routes | Agent | Not started | |
 | 5 | The MCP server | Agent | Not started | |
 | M1 | First deploy (after phase 5) | Agent and owner | Not started | |
@@ -154,7 +154,7 @@ Paste each phase report here, newest first, in the format from `AGENTS.md`.
 
 ```
 Phase 2: Pure domain rules
-Status: Ready for approval
+Status: Approved (2026-12-24)
 Branch / last commit: phase-2-domain-rules, 4e591aa
 
 Implemented
@@ -263,6 +263,7 @@ Record at least one real failure and what was changed. The walkthrough asks for 
 
 | Date | Phase | Change |
 | --- | --- | --- |
+| 2026-12-24 | 3 | Phase 2 approved and merged to `main`; started Phase 3 on branch `phase-3-accounts-tokens`. |
 | 2026-12-24 | 2 | Implemented all pure `src/domain/` modules + barrel export + purity test + 84,000-check exhaustive `checkDish` test (`4e591aa`); 81/81 tests pass. Phase 2 ready for approval. |
 | 2026-12-24 | 2 | Phase 1 approved and merged to `main`; started Phase 2 on branch `phase-2-domain-rules`. |
 | 2026-12-24 | 1 | Ran `pnpm db:migrate` (20 tables + `orders_number_seq`) and `pnpm db:seed` twice on Neon (identical OK results); fixed blank-string defaults in `src/lib/config.ts` (`079d8cd`); tests 9/9 pass and `pnpm build` clean. Phase 1 ready for approval. |
