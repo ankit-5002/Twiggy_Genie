@@ -8,9 +8,12 @@ import {
   ChevronDown,
   ChevronUp,
   Loader2,
+  Mic,
   Send,
   Sparkles,
   Square,
+  Volume2,
+  VolumeX,
   XCircle,
 } from "lucide-react";
 import { useCart } from "./CartContext";
@@ -151,17 +154,101 @@ function ToolChip({ part }: { part: ToolPartShape }) {
   );
 }
 
+function collectToolAmounts(parts: readonly ToolPartShape[]): number[] {
+  const nums = new Set<number>();
+  const walk = (val: unknown) => {
+    if (typeof val === "number" && Number.isFinite(val)) {
+      nums.add(Math.round(val));
+      return;
+    }
+    if (Array.isArray(val)) {
+      for (const item of val) walk(item);
+      return;
+    }
+    if (val && typeof val === "object") {
+      for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+        if (
+          k.includes("price") ||
+          k.includes("total") ||
+          k.includes("charge") ||
+          k.includes("tax") ||
+          k.includes("limit") ||
+          k === "overBy"
+        ) {
+          walk(v);
+        } else if (v && typeof v === "object") {
+          walk(v);
+        }
+      }
+    }
+  };
+  for (const part of parts) {
+    if (part.state === "output-available") {
+      walk(parseMcpOutput(part.output));
+    }
+  }
+  return Array.from(nums);
+}
+
 export function GenieClient({
   initialQuery = "",
   usualsLine,
+  weatherHeadline,
+  voiceEnabled = false,
 }: {
   initialQuery?: string;
   usualsLine?: string | null;
+  weatherHeadline?: string | null;
+  voiceEnabled?: boolean;
 }) {
-  const { addDish, refreshCart, refreshActiveOrder } = useCart();
+  const { addDish, refreshCart, refreshActiveOrder, cart } = useCart();
   const [input, setInput] = useState(initialQuery);
+  const [speakReplies, setSpeakReplies] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [playingMsgId, setPlayingMsgId] = useState<string | null>(null);
+  const [hasMicSupport, setHasMicSupport] = useState(false);
+
   const lastRefreshedCountRef = useRef(0);
+  const lastSpokenMsgIdRef = useRef<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const supported =
+      voiceEnabled &&
+      typeof window !== "undefined" &&
+      typeof window.MediaRecorder !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia);
+    const saved =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("twiggy_speak_replies")
+        : null;
+    queueMicrotask(() => {
+      if (!active) return;
+      setHasMicSupport(supported);
+      if (saved === "1") setSpeakReplies(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [voiceEnabled]);
+
+  useEffect(() => {
+    return () => {
+      if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
+      if (mediaRecorderRef.current?.state === "recording") {
+        mediaRecorderRef.current.stop();
+      }
+      audioRef.current?.pause();
+    };
+  }, []);
 
   const { messages, sendMessage, stop, status, error } = useChat({
     transport: new DefaultChatTransport({ api: "/api/genie/chat" }),
@@ -196,6 +283,147 @@ export function GenieClient({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isStreaming]);
+
+  async function playSummary(msgId: string, fullText: string, toolParts: ToolPartShape[]) {
+    if (!voiceEnabled) return;
+    if (playingMsgId === msgId) {
+      audioRef.current?.pause();
+      setPlayingMsgId(null);
+      return;
+    }
+    setVoiceError(null);
+    const trimmed = fullText.replace(/\*\*/g, "").slice(0, 320);
+    try {
+      const res = await fetch("/api/voice/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: trimmed,
+          allowed_amounts: collectToolAmounts(toolParts),
+          fallback_item_count: cart?.lines.length ?? 0,
+          fallback_total: cart?.bill.total ?? 0,
+        }),
+      });
+      if (!res.ok) {
+        setVoiceError("Voice unavailable");
+        return;
+      }
+      const data = (await res.json()) as {
+        audio_base64: string;
+        mime_type: string;
+      };
+      audioRef.current?.pause();
+      const audio = new Audio(`data:${data.mime_type};base64,${data.audio_base64}`);
+      audioRef.current = audio;
+      setPlayingMsgId(msgId);
+      audio.onended = () => setPlayingMsgId(null);
+      audio.onerror = () => {
+        setPlayingMsgId(null);
+        setVoiceError("Voice unavailable");
+      };
+      await audio.play();
+    } catch {
+      setPlayingMsgId(null);
+      setVoiceError("Voice unavailable");
+    }
+  }
+
+  // Auto-speak the latest completed assistant reply only when the switch is on.
+  useEffect(() => {
+    if (!speakReplies || !voiceEnabled || isStreaming) return;
+    const last = [...messages].reverse().find((m) => m.role === "assistant");
+    if (!last || last.id === lastSpokenMsgIdRef.current) return;
+    const parts = last.parts ?? [];
+    const text = parts
+      .filter((p) => p.type === "text")
+      .map((p) => (p as { text: string }).text)
+      .join("")
+      .trim();
+    if (!text) return;
+    const toolParts = parts.filter((p) => {
+      const tp = p as unknown as ToolPartShape;
+      return tp.type === "dynamic-tool" || tp.type.startsWith("tool-");
+    }) as unknown as ToolPartShape[];
+    lastSpokenMsgIdRef.current = last.id;
+    const t = window.setTimeout(() => {
+      void playSummary(last.id, text, toolParts);
+    }, 0);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, isStreaming, speakReplies, voiceEnabled]);
+
+  function stopRecording() {
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current?.state === "recording") {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+  }
+
+  async function toggleRecording() {
+    setVoiceError(null);
+    if (isRecording) {
+      stopRecording();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      recordChunksRef.current = [];
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) recordChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(recordChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size === 0) return;
+        setIsTranscribing(true);
+        try {
+          const form = new FormData();
+          form.append("file", blob, "voice.webm");
+          form.append("language_code", "hi-IN");
+          const res = await fetch("/api/voice/stt", { method: "POST", body: form });
+          if (!res.ok) {
+            setVoiceError("Voice unavailable right now. You can type instead.");
+            return;
+          }
+          const data = (await res.json()) as { transcript?: string };
+          const text = (data.transcript ?? "").trim();
+          if (!text) {
+            setVoiceError("I did not catch that. Try again.");
+          } else {
+            setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+          }
+        } catch {
+          setVoiceError("Voice unavailable right now. You can type instead.");
+        } finally {
+          setIsTranscribing(false);
+          setRecordSeconds(0);
+        }
+      };
+
+      recorder.start();
+      setIsRecording(true);
+      setRecordSeconds(0);
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordSeconds((s) => {
+          if (s + 1 >= 30) {
+            stopRecording();
+            return 30;
+          }
+          return s + 1;
+        });
+      }, 1000);
+    } catch {
+      setVoiceError("Microphone access is off. You can type instead.");
+      setIsRecording(false);
+    }
+  }
 
   function handleSend(text: string) {
     const trimmed = text.trim();
@@ -403,6 +631,34 @@ export function GenieClient({
             </p>
           </div>
         </div>
+        {voiceEnabled && (
+          <button
+            type="button"
+            aria-pressed={speakReplies}
+            onClick={() => {
+              const next = !speakReplies;
+              setSpeakReplies(next);
+              window.localStorage.setItem("twiggy_speak_replies", next ? "1" : "0");
+              if (!next) {
+                audioRef.current?.pause();
+                setPlayingMsgId(null);
+              }
+            }}
+            className={cn(
+              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
+              speakReplies
+                ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
+                : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)]",
+            )}
+          >
+            {speakReplies ? (
+              <Volume2 className="h-3.5 w-3.5" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" />
+            )}
+            Speak replies
+          </button>
+        )}
       </div>
 
       {/* Messages */}
@@ -413,9 +669,11 @@ export function GenieClient({
         {messages.length === 0 && (
           <div className="space-y-4 py-8">
             <p className="text-center text-sm text-[var(--ink-muted)]">
-              {usualsLine
-                ? `Welcome back! Want your usual (${usualsLine})?`
-                : "Tell Genie what you feel like eating."}
+              {weatherHeadline
+                ? weatherHeadline
+                : usualsLine
+                  ? `Welcome back! Want your usual (${usualsLine})?`
+                  : "Tell Genie what you feel like eating."}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               {STARTER_CHIPS.map((chip) => (
@@ -475,8 +733,30 @@ export function GenieClient({
                   <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-[var(--brand)]">
                     <Sparkles className="h-3.5 w-3.5" />
                   </span>
-                  <div className="rounded-2xl rounded-bl-sm bg-[var(--surface-warm)] px-4 py-2.5 text-sm leading-relaxed text-[var(--ink)] whitespace-pre-wrap">
-                    {text}
+                  <div className="space-y-1">
+                    <div className="rounded-2xl rounded-bl-sm bg-[var(--surface-warm)] px-4 py-2.5 text-sm leading-relaxed text-[var(--ink)] whitespace-pre-wrap">
+                      {text}
+                    </div>
+                    {voiceEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => void playSummary(msg.id, text, toolParts)}
+                        aria-label={playingMsgId === msg.id ? "Stop speaking reply" : "Play reply summary"}
+                        className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-[var(--ink-muted)] hover:bg-[var(--surface-warm)] hover:text-[var(--ink)]"
+                      >
+                        {playingMsgId === msg.id ? (
+                          <>
+                            <Square className="h-3 w-3 fill-current text-[var(--brand)]" />
+                            Stop
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-3.5 w-3.5" />
+                            Listen
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -509,41 +789,76 @@ export function GenieClient({
       </div>
 
       {/* Input Composer */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSend(input);
-        }}
-        className="sticky bottom-14 flex items-center gap-2 bg-[var(--surface)] pt-2 lg:bottom-0"
-      >
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask Genie what to order..."
-          aria-label="Message Genie"
-          className="h-12 flex-1 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-4 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
-        />
-        {isStreaming ? (
-          <button
-            type="button"
-            onClick={() => stop()}
-            aria-label="Stop generating"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[var(--ink)] text-white"
-          >
-            <Square className="h-4 w-4 fill-current" />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            disabled={!input.trim()}
-            aria-label="Send message"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[var(--brand)] text-white transition-colors hover:bg-[var(--brand-hover)] disabled:bg-[var(--brand-disabled)]"
-          >
-            <Send className="h-4 w-4" />
-          </button>
+      <div className="sticky bottom-14 bg-[var(--surface)] pt-2 lg:bottom-0">
+        {voiceError && (
+          <p className="mb-1.5 text-xs text-[var(--error)]" role="status">
+            {voiceError}
+          </p>
         )}
-      </form>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSend(input);
+          }}
+          className="flex items-center gap-2"
+        >
+          {hasMicSupport && (
+            <button
+              type="button"
+              onClick={() => void toggleRecording()}
+              disabled={isTranscribing || isStreaming}
+              aria-label={isRecording ? "Stop recording" : "Speak message"}
+              aria-pressed={isRecording}
+              className={cn(
+                "flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border px-3 text-xs font-medium transition-colors disabled:opacity-50",
+                isRecording
+                  ? "border-[var(--error)] bg-[var(--error-tint)] text-[var(--error)] animate-pulse"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
+              )}
+            >
+              {isTranscribing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
+              {isRecording ? `${recordSeconds}s` : null}
+            </button>
+          )}
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={
+              isRecording
+                ? "Listening (max 30s)..."
+                : isTranscribing
+                  ? "Transcribing..."
+                  : "Ask Genie what to order..."
+            }
+            aria-label="Message Genie"
+            className="h-12 flex-1 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-4 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+          />
+          {isStreaming ? (
+            <button
+              type="button"
+              onClick={() => stop()}
+              aria-label="Stop generating"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[var(--ink)] text-white"
+            >
+              <Square className="h-4 w-4 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              aria-label="Send message"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[var(--brand)] text-white transition-colors hover:bg-[var(--brand-hover)] disabled:bg-[var(--brand-disabled)]"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          )}
+        </form>
+      </div>
     </div>
   );
 }

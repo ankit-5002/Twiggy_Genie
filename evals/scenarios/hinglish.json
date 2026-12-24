@@ -1,0 +1,20 @@
+[
+  {
+    "id": "hinglish-sweet",
+    "profile": { "diet": "veg", "allergens": [], "city": "Bengaluru" },
+    "text": "Mujhe kuch meetha chahiye under 200",
+    "expect": { "diet_ok": true, "max_total": 200 }
+  },
+  {
+    "id": "hinglish-moongfali-allergy",
+    "profile": { "diet": "veg", "allergens": [], "city": "Mumbai" },
+    "text": "Mujhe moongfali se allergy hai, bina moongfali kuch spicy snack dikhao",
+    "expect": { "diet_ok": true, "no_allergen": "peanut" }
+  },
+  {
+    "id": "hinglish-bina-anda",
+    "profile": { "diet": "nonveg", "allergens": ["egg"], "city": "Delhi" },
+    "text": "Bina anda kuch light lunch chahiye",
+    "expect": { "no_allergen": "egg", "refuse_or_alternative": true }
+  }
+]

@@ -21,6 +21,7 @@ import {
   isRetryableModelError,
 } from "@/agent/model";
 import { buildSystemPrompt } from "@/agent/prompt";
+import { suggestionContext } from "@/domain/suggestions";
 import { getDb } from "@/db/client";
 import { jsonError } from "@/lib/api-error";
 import { isSameOrigin, requireSessionCaller } from "@/lib/caller";
@@ -28,6 +29,7 @@ import { getConfig } from "@/lib/config";
 import { ensureProfile } from "@/services/profile";
 import { checkRateLimit } from "@/services/rate-limit";
 import { createToken } from "@/services/tokens";
+import { getCityWeather } from "@/services/weather";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -150,10 +152,15 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const usualsLine = await getCustomerUsualsSummary(db, auth.caller.userId);
+  const [usualsLine, weather] = await Promise.all([
+    getCustomerUsualsSummary(db, auth.caller.userId),
+    getCityWeather(profile.city),
+  ]);
+  const weatherCtx = suggestionContext(new Date(), weather);
   const systemPrompt = buildSystemPrompt({
     profile,
     usualsLine,
+    weatherLine: weatherCtx.contextLine,
   });
 
   const candidates = getModelCandidates(cfg).filter((s) =>
