@@ -1,14 +1,14 @@
-# Your Steps Right Now (Review Phase 2)
+# Your Steps Right Now (Review Phase 3)
 
-Phase 2 (**Pure domain rules**) is complete and all **81/81 tests** pass (including checking all 3,000 dishes × 4 diets × 7 allergens = 84,000 safety checks and all 120 restaurant descriptions).
+Phase 3 (**Accounts and tokens**) is complete! All **90/90 tests** pass (including real Neon tests for sign-up/login/logout, profile saving, bearer tokens, rate limiting, and `POST /api/eval/token`), and the production build is green.
 
 ## What to do right now
-1. *(Optional)* Check your GitHub repo **Actions** tab to see if the CI run for `main` turned green:
-   [https://github.com/ankit-5002/Twiggy_Genie/actions](https://github.com/ankit-5002/Twiggy_Genie/actions)
-2. Read the **Phase 2 report** in the chat (or in `PROGRESS.md`).
-3. Reply **`approved`** when ready.
-4. After you reply `approved`, I will merge `phase-2-domain-rules` into `main`, push `main` to GitHub, and start **Phase 3: Accounts and tokens**.
+1. Read the **Phase 3 report** in the chat (or in `PROGRESS.md`).
+2. Reply **`approved`** when ready.
+3. After you reply `approved`, I will merge `phase-3-accounts-tokens` into `main`, push `main` to GitHub, and start **Phase 4: Services and REST routes**.
 
-## You do NOT need any new accounts or keys for Phase 3
-You already set up `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` in `.env.local` during Phase 1!
-Google login keys are optional and wait until Phase 9.
+## Quick note about `.gitignore`
+I saw you added `NOTES.md`, `instruction.md`, `PROGRESS.md`, `AGENTS.md`, and `docs/` to `.gitignore`. I left your `.gitignore` edit untouched (did not commit or revert it). Just note that those files are already tracked in git, so `.gitignore` won't hide them from GitHub unless you ask to untrack them.
+
+## You do NOT need any new accounts or keys for Phase 4
+Everything needed for Phase 4 is already in `.env.local`!

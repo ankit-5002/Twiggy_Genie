@@ -25,10 +25,10 @@ All versions in `package.json` are pinned without `^` or `~`.
 | `dotenv` | `18.0.10` | Loads `.env.local` in CLI scripts |
 | `lucide-react` | `1.96.0` | Icons |
 | `clsx` / `tailwind-merge` / `class-variance-authority` | `2.1.1` / `3.7.3` / `0.7.1` | shadcn/ui base utilities |
+| `better-auth` | `1.7.32` | Verified core schema (`user`, `session`, `account`, `verification`) matches `src/db/schema.ts` exactly; uses `drizzleAdapter` from `better-auth/adapters/drizzle` and `toNextJsHandler` / `nextCookies` from `better-auth/next-js` |
 
 ### Still to confirm in later phases
-- **Better Auth** (Phase 3): verify Drizzle adapter schema columns against installed version (preserving `user.is_eval`).
-- **`mcp-handler` v2, `@modelcontextprotocol/server` v2** (Phase 5): verify `ctx.http?.authInfo` path and `registerTool` output schema options.
+- **MCP & AI SDK (Phase 5 & 8):** verify `mcp-handler` v2, `@modelcontextprotocol/server` v2, and AI SDK 7 exports at install time.
 - **Vercel AI SDK 7 (`ai`, `@ai-sdk/google`, `@ai-sdk/mcp`, `@ai-sdk/react`)** (Phase 8): verify `createMCPClient` API and tool-approval options; verify exact Gemini Flash model ID and free-tier rate limits.
 - **Sarvam API (`saaras` / `bulbul`)** (Phase 9): confirm `SARVAM_STT_MODEL` (`saaras:v3` vs `saaras:v4`) and pricing.
 
