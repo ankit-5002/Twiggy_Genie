@@ -20,12 +20,15 @@ const ALLERGEN_ALIASES: Readonly<Record<string, Allergen>> = {
   lactose: "dairy",
   doodh: "dairy",
   dudh: "dairy",
+  दूध: "dairy",
   butter: "dairy",
+  makhan: "dairy",
   ghee: "dairy",
   cream: "dairy",
   cheese: "dairy",
   curd: "dairy",
   dahi: "dairy",
+  दही: "dairy",
   malai: "dairy",
   whey: "dairy",
 
@@ -33,8 +36,10 @@ const ALLERGEN_ALIASES: Readonly<Record<string, Allergen>> = {
   gluten: "gluten",
   wheat: "gluten",
   maida: "gluten",
+  मैदा: "gluten",
   gehun: "gluten",
   gehu: "gluten",
+  गेहूं: "gluten",
   atta: "gluten",
   aata: "gluten",
   barley: "gluten",
@@ -48,6 +53,7 @@ const ALLERGEN_ALIASES: Readonly<Record<string, Allergen>> = {
   soyabean: "soy",
   soyabeans: "soy",
   tofu: "soy",
+  सोया: "soy",
 
   // peanut
   peanut: "peanut",
@@ -57,6 +63,8 @@ const ALLERGEN_ALIASES: Readonly<Record<string, Allergen>> = {
   moongfali: "peanut",
   mungfali: "peanut",
   moongphali: "peanut",
+  mungphali: "peanut",
+  मूंगफली: "peanut",
   singdana: "peanut",
   shengdana: "peanut",
 
@@ -69,9 +77,11 @@ const ALLERGEN_ALIASES: Readonly<Record<string, Allergen>> = {
   nuts: "tree_nut",
   nut: "tree_nut",
   kaju: "tree_nut",
+  काजू: "tree_nut",
   cashew: "tree_nut",
   cashews: "tree_nut",
   badam: "tree_nut",
+  बादाम: "tree_nut",
   almond: "tree_nut",
   almonds: "tree_nut",
   walnut: "tree_nut",
@@ -82,6 +92,7 @@ const ALLERGEN_ALIASES: Readonly<Record<string, Allergen>> = {
   pistachios: "tree_nut",
   hazelnut: "tree_nut",
   hazelnuts: "tree_nut",
+  mewa: "tree_nut",
 
   // egg
   egg: "egg",
@@ -89,6 +100,8 @@ const ALLERGEN_ALIASES: Readonly<Record<string, Allergen>> = {
   anda: "egg",
   ande: "egg",
   andaa: "egg",
+  अंडा: "egg",
+  अंडे: "egg",
 
   // shellfish
   shellfish: "shellfish",
@@ -99,6 +112,7 @@ const ALLERGEN_ALIASES: Readonly<Record<string, Allergen>> = {
   shrimps: "shellfish",
   jhinga: "shellfish",
   jheenga: "shellfish",
+  झींगा: "shellfish",
   crab: "shellfish",
   crabs: "shellfish",
   lobster: "shellfish",

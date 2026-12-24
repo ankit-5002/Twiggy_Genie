@@ -4,8 +4,12 @@ export type AppErrorCode =
   | ErrorCode
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
+  | "FORBIDDEN"
   | "NOT_FOUND"
   | "INVALID_ORIGIN"
+  | "VOICE_UNAVAILABLE"
+  | "GROUP_EXPIRED"
+  | "GROUP_LOCKED"
   | "INTERNAL_ERROR";
 
 export class ServiceError extends Error {

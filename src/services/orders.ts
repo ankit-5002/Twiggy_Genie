@@ -1,10 +1,12 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { AppDb } from "@/db/client";
 import {
   cartItems,
   carts,
   cities,
   dishes,
+  groupMembers,
+  groupOrders,
   orderConfirmations,
   orderEvents,
   orderItems,
@@ -217,7 +219,36 @@ export async function previewOrder(
       avoidTerms: mergedAvoid.avoidTerms,
     };
 
-    for (const { dish } of rows) {
+    const memberIds = Array.from(
+      new Set(
+        rows
+          .map(({ item }) => item.memberId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const memberMap = new Map<
+      string,
+      { displayName: string; diet: "veg" | "jain" | "eggetarian" | "nonveg"; allergens: string[] }
+    >();
+    if (memberIds.length > 0) {
+      const mRows = await tx
+        .select()
+        .from(groupMembers)
+        .where(inArray(groupMembers.id, memberIds));
+      for (const m of mRows) {
+        memberMap.set(m.id, {
+          displayName: m.displayName,
+          diet: m.diet,
+          allergens: m.allergens,
+        });
+      }
+    }
+
+    for (const { item, dish } of rows) {
+      const member = item.memberId ? memberMap.get(item.memberId) : undefined;
+      const lineCtx = member
+        ? { diet: member.diet, allergens: member.allergens, avoidTerms: [] as string[] }
+        : ctx;
       const check = checkDish(
         {
           name: dish.name,
@@ -225,14 +256,15 @@ export async function previewOrder(
           jainFriendly: dish.jainFriendly,
           allergens: dish.allergens,
         },
-        ctx,
+        lineCtx,
       );
       if (!check.ok) {
-        const reasons = formatViolationReasons(profile.diet, check.violations);
+        const reasons = formatViolationReasons(lineCtx.diet, check.violations);
+        const who = member ? `${member.displayName}'s choice ` : "";
         throw new ServiceError(
           violationErrorCode(check.violations),
           400,
-          `${dish.name} is blocked: ${reasons.join(", ")}. Remove it before ordering.`,
+          `${who}${dish.name} is blocked: ${reasons.join(", ")}. Remove it before ordering.`,
           { dish_id: dish.id, dish_name: dish.name, violations: check.violations },
         );
       }
@@ -282,7 +314,7 @@ export async function previewOrder(
       unit_price: dish.price,
       quantity: item.quantity,
       member_id: item.memberId,
-      member_name: null,
+      member_name: item.memberId ? (memberMap.get(item.memberId)?.displayName ?? null) : null,
     }));
 
     const cartHash = computeCartHash({
@@ -671,7 +703,36 @@ export async function placeOrder(
       avoidTerms: mergedAvoid.avoidTerms,
     };
 
-    for (const { dish } of rows) {
+    const placeMemberIds = Array.from(
+      new Set(
+        rows
+          .map(({ item }) => item.memberId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const placeMemberMap = new Map<
+      string,
+      { displayName: string; diet: "veg" | "jain" | "eggetarian" | "nonveg"; allergens: string[] }
+    >();
+    if (placeMemberIds.length > 0) {
+      const mRows = await tx
+        .select()
+        .from(groupMembers)
+        .where(inArray(groupMembers.id, placeMemberIds));
+      for (const m of mRows) {
+        placeMemberMap.set(m.id, {
+          displayName: m.displayName,
+          diet: m.diet,
+          allergens: m.allergens,
+        });
+      }
+    }
+
+    for (const { item, dish } of rows) {
+      const member = item.memberId ? placeMemberMap.get(item.memberId) : undefined;
+      const lineCtx = member
+        ? { diet: member.diet, allergens: member.allergens, avoidTerms: [] as string[] }
+        : ctx;
       const check = checkDish(
         {
           name: dish.name,
@@ -679,14 +740,15 @@ export async function placeOrder(
           jainFriendly: dish.jainFriendly,
           allergens: dish.allergens,
         },
-        ctx,
+        lineCtx,
       );
       if (!check.ok) {
-        const reasons = formatViolationReasons(profile.diet, check.violations);
+        const reasons = formatViolationReasons(lineCtx.diet, check.violations);
+        const who = member ? `${member.displayName}'s choice ` : "";
         throw new ServiceError(
           violationErrorCode(check.violations),
           400,
-          `${dish.name} is blocked: ${reasons.join(", ")}. Remove it before ordering.`,
+          `${who}${dish.name} is blocked: ${reasons.join(", ")}. Remove it before ordering.`,
         );
       }
     }
@@ -797,6 +859,18 @@ export async function placeOrder(
         updatedAt: now,
       })
       .where(eq(carts.id, cart.id));
+
+    if (cart.groupId) {
+      await tx
+        .update(groupOrders)
+        .set({
+          status: "ordered",
+          orderId: insertedOrder.id,
+          version: sql`${groupOrders.version} + 1`,
+          updatedAt: now,
+        })
+        .where(eq(groupOrders.id, cart.groupId));
+    }
 
     return {
       kind: "created" as const,

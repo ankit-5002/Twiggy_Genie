@@ -2,7 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, Search, Star } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, ArrowLeft, Search, Star, Users } from "lucide-react";
 import { useCart } from "./CartContext";
 import { DishRow } from "./Cards";
 import { CoverBlock, Modal } from "./primitives";
@@ -11,7 +12,10 @@ import { formatMinutes, getPriceBandText } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
+  const router = useRouter();
   const { cart, busyDishId, addDish, setQuantity } = useCart();
+  const [startingGroup, setStartingGroup] = useState(false);
+  const [groupError, setGroupError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState<string>("All");
   const [mismatch, setMismatch] = useState<{
@@ -56,6 +60,31 @@ export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
     const res = await addDish(dishId, 1, false);
     if (res.mismatch) {
       setMismatch({ dishId, currentName: res.mismatch.currentName });
+    }
+  }
+
+  async function handleStartGroup() {
+    setStartingGroup(true);
+    setGroupError(null);
+    try {
+      const res = await fetch("/api/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurant_id: menu.restaurant.id }),
+      });
+      const data = (await res.json()) as {
+        share_path?: string;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.share_path) {
+        setGroupError(data.error?.message ?? "Could not start a group order.");
+        return;
+      }
+      router.push(data.share_path);
+    } catch {
+      setGroupError("Could not start a group order.");
+    } finally {
+      setStartingGroup(false);
     }
   }
 
@@ -113,8 +142,24 @@ export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
                   {formatMinutes(fastestEta)}
                 </span>
               )}
+              {menu.restaurant.is_open && (
+                <button
+                  type="button"
+                  disabled={startingGroup}
+                  onClick={() => void handleStartGroup()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)] disabled:opacity-50"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  {startingGroup ? "Starting..." : "Start group order"}
+                </button>
+              )}
             </div>
           </div>
+          {groupError && (
+            <p className="mt-2 text-xs text-[var(--error)]" role="alert">
+              {groupError}
+            </p>
+          )}
 
           {menu.hidden_count > 0 && (
             <p className="mt-3 text-xs font-medium text-[var(--ink-muted)]">

@@ -59,6 +59,8 @@ const envSchema = z.object({
   // Voice / Sarvam (optional)
   SARVAM_API_KEY: optionalNonEmpty,
   SARVAM_STT_MODEL: optionalNonEmpty,
+  SARVAM_TTS_MODEL: optionalNonEmpty,
+  SARVAM_TTS_SPEAKER: optionalNonEmpty,
 
   // Domain and simulator settings
   DELIVERY_FEE: emptyToUndefined(z.coerce.number().int().min(0).default(30)),

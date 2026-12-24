@@ -25,10 +25,14 @@ export function HomeClient({
   city,
   diet,
   budgetDefault,
+  weatherHeadline,
+  weatherQuery,
 }: {
   city: string;
   diet: string;
   budgetDefault: number | null;
+  weatherHeadline?: string | null;
+  weatherQuery?: string | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -168,16 +172,22 @@ export function HomeClient({
           <h1 className="mt-0.5 text-2xl font-bold text-[var(--ink)]">
             What sounds good today?
           </h1>
+          {weatherHeadline && (
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
+              {weatherHeadline}
+            </p>
+          )}
         </div>
         <button
           type="button"
           onClick={() => {
-            setQueryInput(suggestion.query);
-            updateFilter({ q: suggestion.query });
+            const target = weatherQuery || suggestion.query;
+            setQueryInput(target);
+            updateFilter({ q: target });
           }}
           className="inline-flex h-10 shrink-0 items-center self-start rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)] sm:self-center"
         >
-          {suggestion.label}
+          {weatherQuery ? `Try ${weatherQuery}` : suggestion.label}
         </button>
       </section>
 
