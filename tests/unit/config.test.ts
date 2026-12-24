@@ -64,4 +64,31 @@ describe("config validation", () => {
     expect(cfg.TAX_RATE).toBe(0.1);
     expect(cfg.SIM_SPEED).toBe(15);
   });
+
+  it("treats blank strings from .env.example as unset defaults for optional settings", () => {
+    const cfg = parseConfig({
+      ...validEnv,
+      LLM_PROVIDER: "",
+      LLM_MODEL: "",
+      LLM_FALLBACKS: "",
+      DELIVERY_FEE: "",
+      TAX_RATE: "",
+      TRAVEL_SPEED_KMH: "",
+      HANDOVER_MIN: "",
+      CONFIRMATION_TTL_MIN: "",
+      HIGH_VALUE_LIMIT: "",
+      SIM_SPEED: "",
+      EVAL_TOKEN_RATE_LIMIT: "",
+    });
+    expect(cfg.LLM_PROVIDER).toBe("google");
+    expect(cfg.LLM_MODEL).toBe("gemini-3.8-flash");
+    expect(cfg.DELIVERY_FEE).toBe(30);
+    expect(cfg.TAX_RATE).toBe(0.05);
+    expect(cfg.TRAVEL_SPEED_KMH).toBe(20);
+    expect(cfg.HANDOVER_MIN).toBe(5);
+    expect(cfg.CONFIRMATION_TTL_MIN).toBe(10);
+    expect(cfg.HIGH_VALUE_LIMIT).toBe(2000);
+    expect(cfg.SIM_SPEED).toBe(30);
+    expect(cfg.EVAL_TOKEN_RATE_LIMIT).toBe(300);
+  });
 });

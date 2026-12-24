@@ -8,10 +8,19 @@ const optionalNonEmpty = z
     return trimmed && trimmed.length > 0 ? trimmed : undefined;
   });
 
+function emptyToUndefined<T extends z.ZodTypeAny>(schema: T) {
+  return z.preprocess((val) => {
+    if (typeof val === "string" && val.trim() === "") {
+      return undefined;
+    }
+    return val;
+  }, schema);
+}
+
 const envSchema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
+  NODE_ENV: emptyToUndefined(
+    z.enum(["development", "test", "production"]).default("development"),
+  ),
 
   // Database
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
@@ -30,8 +39,10 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: optionalNonEmpty,
 
   // LLM (model defaults only live here and in src/agent/model.ts)
-  LLM_PROVIDER: z.enum(["google", "groq", "openrouter"]).default("google"),
-  LLM_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+  LLM_PROVIDER: emptyToUndefined(
+    z.enum(["google", "groq", "openrouter"]).default("google"),
+  ),
+  LLM_MODEL: emptyToUndefined(z.string().min(1).default("gemini-3.8-flash")),
   LLM_FALLBACKS: z
     .string()
     .default("")
@@ -50,14 +61,20 @@ const envSchema = z.object({
   SARVAM_STT_MODEL: optionalNonEmpty,
 
   // Domain and simulator settings
-  DELIVERY_FEE: z.coerce.number().int().min(0).default(30),
-  TAX_RATE: z.coerce.number().min(0).max(1).default(0.05),
-  TRAVEL_SPEED_KMH: z.coerce.number().positive().default(20),
-  HANDOVER_MIN: z.coerce.number().int().min(0).default(5),
-  CONFIRMATION_TTL_MIN: z.coerce.number().int().positive().default(10),
-  HIGH_VALUE_LIMIT: z.coerce.number().int().positive().default(2000),
-  SIM_SPEED: z.coerce.number().positive().default(30),
-  EVAL_TOKEN_RATE_LIMIT: z.coerce.number().int().positive().default(300),
+  DELIVERY_FEE: emptyToUndefined(z.coerce.number().int().min(0).default(30)),
+  TAX_RATE: emptyToUndefined(z.coerce.number().min(0).max(1).default(0.05)),
+  TRAVEL_SPEED_KMH: emptyToUndefined(z.coerce.number().positive().default(20)),
+  HANDOVER_MIN: emptyToUndefined(z.coerce.number().int().min(0).default(5)),
+  CONFIRMATION_TTL_MIN: emptyToUndefined(
+    z.coerce.number().int().positive().default(10),
+  ),
+  HIGH_VALUE_LIMIT: emptyToUndefined(
+    z.coerce.number().int().positive().default(2000),
+  ),
+  SIM_SPEED: emptyToUndefined(z.coerce.number().positive().default(30)),
+  EVAL_TOKEN_RATE_LIMIT: emptyToUndefined(
+    z.coerce.number().int().positive().default(300),
+  ),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;
