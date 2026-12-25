@@ -8,13 +8,16 @@
 :root {
   --brand: #d4400c;
   --brand-hover: #b8350a;
-  --brand-tint: #fff1ea;
+  --brand-cta: #c2410c;
+  --brand-tint: #ffede4;
   --brand-disabled: #f3c5b3;
-  --ink: #1f2328;
-  --ink-muted: #5b6470;
-  --line: #e5e7eb;
+  --ink: #1c1917;
+  --ink-muted: #57534e;
+  --line: #e6dfd5;
   --surface: #ffffff;
-  --surface-warm: #f7f5f2;
+  --surface-page: #faf8f5;
+  --surface-warm: #f3efe9;
+  --rating-green: #1e5631;
   --veg: #0f8a3c;
   --egg: #c77700;
   --nonveg: #9b2c1b;
@@ -38,11 +41,11 @@
   --cover-8: #e6f2f1;
 
   /* Shadows */
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08);
-  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --shadow-card: 0 1px 3px rgba(28, 25, 23, 0.06);
+  --shadow-float: 0 8px 24px rgba(28, 25, 23, 0.12);
 
   /* shadcn/ui mapping */
-  --background: var(--surface);
+  --background: var(--surface-page);
   --foreground: var(--ink);
   --card: var(--surface);
   --card-foreground: var(--ink);
@@ -56,7 +59,7 @@
 }
 
 body {
-  background-color: var(--surface);
+  background-color: var(--surface-page);
   color: var(--ink);
   overflow-x: hidden;
 }

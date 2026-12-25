@@ -1,16 +1,29 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Sparkles } from "lucide-react";
-import { RestaurantCard } from "./Cards";
-import { EmptyState, SkeletonCard } from "./primitives";
+import {
+  Search,
+  ShoppingBag,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
+import { useCart } from "./CartContext";
+import { CartPanel } from "./Cards";
+import { EmptyState, Modal, SkeletonCard } from "./primitives";
 import type { ApiHiddenCounts, ApiRestaurantCard } from "./types";
-import { getTimeGreeting, getTimeSuggestionChip } from "@/lib/format";
+import { CRAVING_TILES, getCuisineImage } from "@/lib/food-images";
+import {
+  formatMinutes,
+  formatRupees,
+  getPriceBandText,
+  getTimeGreeting,
+  getTimeSuggestionChip,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const CUISINES = [
+const FILTER_CUISINES = [
   "South Indian",
   "North Indian",
   "Biryani",
@@ -21,13 +34,37 @@ const CUISINES = [
   "Desserts",
 ] as const;
 
+function getMealPeriodLabel(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-IN", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: "Asia/Kolkata",
+    }).format(new Date()),
+  );
+  if (hour < 11) return "breakfast";
+  if (hour < 16) return "lunch";
+  if (hour < 19) return "evening";
+  return "dinner";
+}
+
+function capitalizeDiet(diet: string): string {
+  if (diet === "nonveg") return "Non-Veg";
+  if (diet === "veg") return "Veg";
+  if (diet === "jain") return "Jain";
+  if (diet === "eggetarian") return "Eggetarian";
+  return diet;
+}
+
 export function HomeClient({
+  userName,
   city,
   diet,
   budgetDefault,
   weatherHeadline,
   weatherQuery,
 }: {
+  userName: string;
   city: string;
   diet: string;
   budgetDefault: number | null;
@@ -36,6 +73,7 @@ export function HomeClient({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { cart, busyDishId, addDish, setQuantity } = useCart();
 
   const [queryInput, setQueryInput] = useState(searchParams.get("q") ?? "");
   const [restaurants, setRestaurants] = useState<ApiRestaurantCard[]>([]);
@@ -47,6 +85,11 @@ export function HomeClient({
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mismatch, setMismatch] = useState<{
+    dishId: string;
+    currentName: string;
+    newName: string;
+  } | null>(null);
 
   const q = searchParams.get("q") ?? "";
   const cuisine = searchParams.get("cuisine") ?? "";
@@ -55,7 +98,10 @@ export function HomeClient({
   const maxPrice = searchParams.get("maxPrice") ?? "";
   const includeClosed = searchParams.get("includeClosed") === "true";
 
+  const firstName = userName.trim().split(/\s+/)[0] || userName;
   const suggestion = getTimeSuggestionChip();
+  const mealPeriod = getMealPeriodLabel();
+
   const [prevQ, setPrevQ] = useState(q);
   if (prevQ !== q) {
     setPrevQ(q);
@@ -75,7 +121,6 @@ export function HomeClient({
     [router, searchParams],
   );
 
-  // 300ms debounce search box
   useEffect(() => {
     if (queryInput === q) return;
     const t = window.setTimeout(() => {
@@ -94,14 +139,15 @@ export function HomeClient({
     if (maxEta) params.set("max_eta_minutes", maxEta);
     if (maxPrice) params.set("max_price", maxPrice);
     if (includeClosed) params.set("include_closed", "true");
-    params.set("limit", "10");
+    params.set("limit", "20");
 
     try {
       const res = await fetch(`/api/restaurants?${params.toString()}`, {
         cache: "no-store",
       });
       if (!res.ok) {
-        throw new Error("Failed");
+        setError("Could not load restaurants. Please try again.");
+        return;
       }
       const data = (await res.json()) as {
         restaurants: ApiRestaurantCard[];
@@ -126,13 +172,16 @@ export function HomeClient({
       if (maxEta) params.set("max_eta_minutes", maxEta);
       if (maxPrice) params.set("max_price", maxPrice);
       if (includeClosed) params.set("include_closed", "true");
-      params.set("limit", "10");
+      params.set("limit", "20");
 
       try {
         const res = await fetch(`/api/restaurants?${params.toString()}`, {
           cache: "no-store",
         });
-        if (!res.ok) throw new Error("Failed");
+        if (!res.ok) {
+          if (!cancelled) setError("Could not load restaurants. Please try again.");
+          return;
+        }
         const data = (await res.json()) as {
           restaurants: ApiRestaurantCard[];
           hidden: ApiHiddenCounts;
@@ -143,9 +192,7 @@ export function HomeClient({
           setError(null);
         }
       } catch {
-        if (!cancelled) {
-          setError("Could not load restaurants. Please try again.");
-        }
+        if (!cancelled) setError("Could not load restaurants. Please try again.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -156,206 +203,576 @@ export function HomeClient({
     };
   }, [q, cuisine, minRating, maxEta, maxPrice, includeClosed]);
 
+  const curated = useMemo(() => {
+    return restaurants
+      .filter((r) => r.is_open && r.matching_dishes.length > 0)
+      .slice()
+      .sort((a, b) => b.rating - a.rating)
+      .slice(0, 2);
+  }, [restaurants]);
+
+  async function handleQuickAdd(dishId: string, restaurantName: string) {
+    const res = await addDish(dishId, 1, false);
+    if (res.mismatch) {
+      setMismatch({
+        dishId,
+        currentName: res.mismatch.currentName,
+        newName: restaurantName,
+      });
+    }
+  }
+
   const hasAnyFilter = Boolean(
     q || cuisine || minRating || maxEta || maxPrice || includeClosed,
   );
   const totalHiddenSafety = hidden.by_allergen + hidden.by_diet;
+  const itemCount = cart?.lines.reduce((sum, l) => sum + l.quantity, 0) ?? 0;
+
+  const geniePick = curated[0];
+  const genieDish = geniePick?.matching_dishes[0];
 
   return (
-    <div className="space-y-5">
-      {/* Greeting Strip */}
-      <section className="flex flex-col justify-between gap-3 rounded-2xl bg-[var(--surface-warm)] p-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-xs font-medium text-[var(--ink-muted)]">
-            {getTimeGreeting()} · {city} · {diet}
-          </p>
-          <h1 className="mt-0.5 text-2xl font-bold text-[var(--ink)]">
-            What sounds good today?
-          </h1>
-          {weatherHeadline && (
-            <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              {weatherHeadline}
-            </p>
-          )}
+    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+      {/* Left 8 Columns: Cravings, Curated Picks, Filterable Grid */}
+      <div className="space-y-9 lg:col-span-8">
+        {/* Mobile search box (desktop uses centered topbar pill) */}
+        <div className="relative md:hidden">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+          <input
+            type="search"
+            value={queryInput}
+            onChange={(e) => setQueryInput(e.target.value)}
+            placeholder={`Search dishes, cuisines, or ${city} spots`}
+            aria-label="Search dishes, cuisines, or restaurants"
+            className="h-11 w-full rounded-full border border-[var(--line)] bg-[var(--surface)] pl-10 pr-4 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+          />
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            const target = weatherQuery || suggestion.query;
-            setQueryInput(target);
-            updateFilter({ q: target });
-          }}
-          className="inline-flex h-10 shrink-0 items-center self-start rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)] sm:self-center"
-        >
-          {weatherQuery ? `Try ${weatherQuery}` : suggestion.label}
-        </button>
-      </section>
 
-      {/* Search Box */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
-        <input
-          type="search"
-          value={queryInput}
-          onChange={(e) => setQueryInput(e.target.value)}
-          placeholder="Search restaurants, cuisines, or dishes"
-          aria-label="Search restaurants, cuisines, or dishes"
-          className="h-11 w-full rounded-[10px] border border-[var(--line)] bg-[var(--surface)] pl-10 pr-4 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
-        />
-      </div>
+        {/* Section 1: Explore by craving */}
+        <section aria-labelledby="craving-heading" className="space-y-3.5">
+          <div className="flex items-baseline justify-between gap-4">
+            <h1
+              id="craving-heading"
+              className="text-2xl font-bold tracking-tight text-[var(--ink)]"
+            >
+              Explore by craving
+            </h1>
+            <span className="hidden text-xs font-medium text-[var(--ink-muted)] sm:inline">
+              Tap a dish to filter
+            </span>
+          </div>
 
-      {/* Filter Chips Row */}
-      <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
-        <button
-          type="button"
-          onClick={() =>
-            updateFilter({ minRating: minRating === "4" ? null : "4" })
-          }
-          aria-pressed={minRating === "4"}
-          className={cn(
-            "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-            minRating === "4"
-              ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
-              : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]",
-          )}
-        >
-          Rating 4+
-        </button>
+          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+            {CRAVING_TILES.map((tile) => {
+              const active = cuisine === tile.cuisine;
+              return (
+                <button
+                  key={tile.cuisine}
+                  type="button"
+                  onClick={() =>
+                    updateFilter({ cuisine: active ? null : tile.cuisine })
+                  }
+                  aria-pressed={active}
+                  className={cn(
+                    "group flex flex-col items-center gap-2 rounded-2xl border bg-[var(--surface)] p-2.5 transition-all",
+                    active
+                      ? "border-[var(--brand)] ring-1 ring-[var(--brand)]"
+                      : "border-[var(--line)] hover:border-[var(--brand)]",
+                  )}
+                  style={{ boxShadow: "var(--shadow-card)" }}
+                >
+                  <span className="h-14 w-14 overflow-hidden rounded-full bg-[var(--surface-warm)] sm:h-16 sm:w-16">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={tile.image}
+                      alt={tile.label}
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                  </span>
+                  <span className="truncate text-xs font-semibold text-[var(--ink)]">
+                    {tile.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-        <button
-          type="button"
-          onClick={() =>
-            updateFilter({ maxEta: maxEta === "30" ? null : "30" })
-          }
-          aria-pressed={maxEta === "30"}
-          className={cn(
-            "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-            maxEta === "30"
-              ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
-              : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]",
-          )}
-        >
-          Fast delivery
-        </button>
+        {/* Section 2: Curated editorial spotlight cards */}
+        {!loading && curated.length > 0 && (
+          <section aria-labelledby="curated-heading" className="space-y-3.5">
+            <h2
+              id="curated-heading"
+              className="text-xl font-bold tracking-tight text-[var(--ink)]"
+            >
+              Curated {mealPeriod} spots in {city}
+            </h2>
 
-        {budgetDefault && (
-          <button
-            type="button"
-            onClick={() =>
-              updateFilter({
-                maxPrice:
-                  maxPrice === String(budgetDefault)
-                    ? null
-                    : String(budgetDefault),
-              })
-            }
-            aria-pressed={maxPrice === String(budgetDefault)}
-            className={cn(
-              "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-              maxPrice === String(budgetDefault)
-                ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
-                : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]",
-            )}
-          >
-            Under ₹{budgetDefault}
-          </button>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {curated.map((rest, idx) => {
+                const topDish = rest.matching_dishes[0]!;
+                const label = idx === 0 ? "GENIE PICK" : "TOP RATED";
+                return (
+                  <article
+                    key={rest.id}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] sm:flex-row"
+                    style={{ boxShadow: "var(--shadow-card)" }}
+                  >
+                    <Link
+                      href={`/restaurants/${rest.id}`}
+                      className="aspect-video shrink-0 overflow-hidden bg-[var(--surface-warm)] sm:aspect-auto sm:w-36"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getCuisineImage(rest.cuisine)}
+                        alt={rest.name}
+                        className="h-full w-full object-cover transition-transform duration-200 hover:scale-105"
+                      />
+                    </Link>
+
+                    <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold tracking-wide text-[var(--brand-cta)]">
+                            {label}
+                          </span>
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--rating-green)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                            {rest.rating.toFixed(1)} ★
+                          </span>
+                        </div>
+                        <Link
+                          href={`/restaurants/${rest.id}`}
+                          className="block truncate text-base font-bold text-[var(--ink)] hover:text-[var(--brand-cta)]"
+                        >
+                          {rest.name}
+                        </Link>
+                        <p className="line-clamp-2 text-xs text-[var(--ink-muted)]">
+                          {topDish.name} · {formatMinutes(rest.eta_minutes)}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-[var(--line)] pt-2.5">
+                        <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
+                          {formatRupees(topDish.price)}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyDishId === topDish.id}
+                          onClick={() => void handleQuickAdd(topDish.id, rest.name)}
+                          className="rounded-lg bg-[var(--brand-tint)] px-3 py-1.5 text-xs font-bold text-[var(--brand-cta)] transition-colors hover:bg-[var(--brand-cta)] hover:text-white disabled:opacity-50"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
         )}
 
-        <button
-          type="button"
-          onClick={() =>
-            updateFilter({ includeClosed: includeClosed ? null : "true" })
-          }
-          aria-pressed={includeClosed}
-          className={cn(
-            "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-            includeClosed
-              ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
-              : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]",
-          )}
-        >
-          Show closed
-        </button>
+        {/* Section 3: Filterable restaurant grid */}
+        <section aria-labelledby="directory-heading" className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2
+              id="directory-heading"
+              className="text-xl font-bold tracking-tight text-[var(--ink)]"
+            >
+              All {city} restaurants
+            </h2>
+            {!loading && (
+              <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
+                {restaurants.length} {restaurants.length === 1 ? "place" : "places"} nearby
+              </span>
+            )}
+          </div>
 
-        {CUISINES.map((c) => {
-          const selected = cuisine === c;
-          return (
+          {/* Filter Pills */}
+          <div className="no-scrollbar flex flex-wrap items-center gap-2">
             <button
-              key={c}
               type="button"
-              onClick={() => updateFilter({ cuisine: selected ? null : c })}
-              aria-pressed={selected}
+              onClick={() => {
+                setQueryInput("");
+                router.replace("/home", { scroll: false });
+              }}
+              aria-pressed={!hasAnyFilter}
               className={cn(
-                "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-                selected
-                  ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand)]"
-                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]",
+                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                !hasAnyFilter
+                  ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
               )}
             >
-              {c}
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              All
             </button>
-          );
-        })}
+
+            <button
+              type="button"
+              onClick={() =>
+                updateFilter({ minRating: minRating === "4" ? null : "4" })
+              }
+              aria-pressed={minRating === "4"}
+              className={cn(
+                "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                minRating === "4"
+                  ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
+              )}
+            >
+              Rating 4+
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                updateFilter({ maxEta: maxEta === "30" ? null : "30" })
+              }
+              aria-pressed={maxEta === "30"}
+              className={cn(
+                "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                maxEta === "30"
+                  ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
+              )}
+            >
+              Fast delivery
+            </button>
+
+            {budgetDefault && (
+              <button
+                type="button"
+                onClick={() =>
+                  updateFilter({
+                    maxPrice:
+                      maxPrice === String(budgetDefault)
+                        ? null
+                        : String(budgetDefault),
+                  })
+                }
+                aria-pressed={maxPrice === String(budgetDefault)}
+                className={cn(
+                  "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                  maxPrice === String(budgetDefault)
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
+                )}
+              >
+                Under ₹{budgetDefault}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                updateFilter({ includeClosed: includeClosed ? null : "true" })
+              }
+              aria-pressed={includeClosed}
+              className={cn(
+                "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                includeClosed
+                  ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
+              )}
+            >
+              Show closed
+            </button>
+
+            {FILTER_CUISINES.map((c) => {
+              const selected = cuisine === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => updateFilter({ cuisine: selected ? null : c })}
+                  aria-pressed={selected}
+                  className={cn(
+                    "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                    selected
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
+                  )}
+                >
+                  {c}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Safety Hidden Count */}
+          {!loading && totalHiddenSafety > 0 && (
+            <p className="text-xs font-medium text-[var(--ink-muted)]">
+              {hidden.by_allergen > 0
+                ? `${hidden.by_allergen} dishes hidden for your allergens`
+                : ""}
+              {hidden.by_allergen > 0 && hidden.by_diet > 0 ? " · " : ""}
+              {hidden.by_diet > 0
+                ? `${hidden.by_diet} dishes hidden for your diet`
+                : ""}
+            </p>
+          )}
+
+          {/* Grid */}
+          {loading ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <SkeletonCard key={idx} />
+              ))}
+            </div>
+          ) : error ? (
+            <EmptyState
+              title={error}
+              actionLabel="Retry"
+              onAction={() => void fetchRestaurants()}
+            />
+          ) : restaurants.length === 0 ? (
+            <EmptyState
+              title="No matching restaurants. Try clearing a filter or searching another dish."
+              actionLabel={hasAnyFilter ? "Clear filters" : undefined}
+              onAction={
+                hasAnyFilter
+                  ? () => {
+                      setQueryInput("");
+                      router.replace("/home");
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+              {restaurants.map((r) => {
+                const topDish = r.matching_dishes[0];
+                return (
+                  <article
+                    key={r.id}
+                    className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] transition-shadow hover:shadow-[var(--shadow-float)]"
+                    style={{ boxShadow: "var(--shadow-card)" }}
+                  >
+                    <div>
+                      <Link
+                        href={`/restaurants/${r.id}`}
+                        className="relative block aspect-video w-full overflow-hidden bg-[var(--surface-warm)]"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={getCuisineImage(r.cuisine)}
+                          alt={r.name}
+                          className={cn(
+                            "h-full w-full object-cover transition-transform duration-200 hover:scale-105",
+                            !r.is_open && "opacity-55 grayscale",
+                          )}
+                        />
+                        {!r.is_open && (
+                          <span className="absolute left-2.5 top-2.5 rounded-full bg-[var(--warning-tint)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--warning)]">
+                            Closed now
+                          </span>
+                        )}
+                      </Link>
+                      <div className="space-y-1 p-3.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <Link
+                            href={`/restaurants/${r.id}`}
+                            className="truncate text-[15px] font-bold text-[var(--ink)] hover:text-[var(--brand-cta)]"
+                          >
+                            {r.name}
+                          </Link>
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--rating-green)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                            {r.rating.toFixed(1)} ★
+                          </span>
+                        </div>
+                        <p className="truncate text-xs text-[var(--ink-muted)]">
+                          {r.cuisine} · {r.city}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-[var(--line)] px-3.5 py-2.5">
+                      <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
+                        {formatMinutes(r.eta_minutes)} · {getPriceBandText(r.price_band)}
+                      </span>
+                      {r.is_open && topDish ? (
+                        <button
+                          type="button"
+                          disabled={busyDishId === topDish.id}
+                          onClick={() => void handleQuickAdd(topDish.id, r.name)}
+                          className="text-xs font-bold text-[var(--brand-cta)] hover:underline disabled:opacity-50"
+                        >
+                          + Add
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/restaurants/${r.id}`}
+                          className="text-xs font-semibold text-[var(--ink-muted)] hover:underline"
+                        >
+                          View
+                        </Link>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* Hidden Safety Count */}
-      {!loading && totalHiddenSafety > 0 && (
-        <p className="text-xs font-medium text-[var(--ink-muted)]">
-          {hidden.by_allergen > 0
-            ? `${hidden.by_allergen} dishes hidden for your allergens`
-            : ""}
-          {hidden.by_allergen > 0 && hidden.by_diet > 0 ? " · " : ""}
-          {hidden.by_diet > 0
-            ? `${hidden.by_diet} dishes hidden for your diet`
-            : ""}
-        </p>
-      )}
+      {/* Right 4 Columns: Sticky Genie Concierge + Live Cart Panel */}
+      <aside className="hidden space-y-5 lg:sticky lg:top-24 lg:col-span-4 lg:block">
+        {/* Genie Concierge Card */}
+        <section
+          aria-labelledby="genie-card-heading"
+          className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface-warm)] p-5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
+              <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" />
+              {getTimeGreeting()} · {capitalizeDiet(diet)}
+            </span>
+            <span className="text-[11px] font-bold tracking-wide text-[var(--brand-cta)]">
+              TWIGGY GENIE
+            </span>
+          </div>
 
-      {/* Results Grid */}
-      {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <SkeletonCard key={idx} />
-          ))}
-        </div>
-      ) : error ? (
-        <EmptyState
-          title={error}
-          actionLabel="Retry"
-          onAction={() => void fetchRestaurants()}
-        />
-      ) : restaurants.length === 0 ? (
-        <EmptyState
-          title="No restaurants match. Try another word or clear the filters."
-          actionLabel={hasAnyFilter ? "Clear filters" : undefined}
-          onAction={
-            hasAnyFilter
-              ? () => {
-                  setQueryInput("");
-                  router.replace("/home");
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {restaurants.map((r) => (
-            <RestaurantCard key={r.id} restaurant={r} />
-          ))}
-        </div>
-      )}
+          <div className="space-y-1.5">
+            <h2
+              id="genie-card-heading"
+              className="text-xl font-bold leading-snug text-[var(--ink)]"
+            >
+              What sounds good today, {firstName}?
+            </h2>
+            <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+              {weatherHeadline
+                ? weatherHeadline
+                : genieDish && geniePick
+                  ? `Good for ${mealPeriod} — try ${genieDish.name} from ${geniePick.name}.`
+                  : suggestion.label}
+            </p>
+          </div>
 
-      {/* Floating Ask Genie Shortcut */}
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => updateFilter({ cuisine: "South Indian" })}
+              className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
+            >
+              Light {mealPeriod}
+            </button>
+            <button
+              type="button"
+              onClick={() => updateFilter({ cuisine: "Biryani" })}
+              className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
+            >
+              Spicy biryani
+            </button>
+            <button
+              type="button"
+              onClick={() => updateFilter({ maxEta: "30" })}
+              className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
+            >
+              Under 30 min
+            </button>
+          </div>
+
+          <Link
+            href={
+              genieDish
+                ? `/genie?q=${encodeURIComponent(`Tell me about ${genieDish.name} from ${geniePick!.name}`)}`
+                : weatherQuery
+                  ? `/genie?q=${encodeURIComponent(weatherQuery)}`
+                  : "/genie"
+            }
+            className="flex h-11 w-full items-center justify-center rounded-xl bg-[var(--brand-cta)] px-4 text-sm font-bold text-white transition-colors hover:bg-[var(--brand-hover)]"
+          >
+            {genieDish ? `Try ${genieDish.name}` : "Ask Genie"}
+          </Link>
+        </section>
+
+        {/* Live Cart Panel */}
+        <section
+          aria-labelledby="home-cart-heading"
+          className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
+            <h2
+              id="home-cart-heading"
+              className="text-base font-bold text-[var(--ink)]"
+            >
+              Your cart
+            </h2>
+            <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
+              {itemCount} {itemCount === 1 ? "item" : "items"}
+            </span>
+          </div>
+
+          {!cart || cart.lines.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-xl bg-[var(--surface-warm)] px-4 py-8 text-center">
+              <ShoppingBag className="h-6 w-6 text-[var(--ink-muted)]" />
+              <p className="text-sm font-bold text-[var(--ink)]">
+                Your cart is empty
+              </p>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Tap + Add on any dish to start your {city} order.
+              </p>
+            </div>
+          ) : (
+            <CartPanel
+              cart={cart}
+              busyDishId={busyDishId}
+              showHeading={false}
+              onUpdateQty={(dishId, qty) => {
+                void setQuantity(dishId, qty);
+              }}
+            />
+          )}
+        </section>
+      </aside>
+
+      {/* Mobile Floating Ask Genie Shortcut */}
       <Link
-        href={
-          q ? `/genie?q=${encodeURIComponent(q)}` : "/genie"
-        }
-        className="fixed bottom-20 right-4 z-20 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--ink)] px-5 text-sm font-semibold text-white transition-transform hover:scale-[1.02] lg:bottom-6 lg:right-6"
+        href={q ? `/genie?q=${encodeURIComponent(q)}` : "/genie"}
+        className="fixed bottom-20 right-4 z-20 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--brand-cta)] px-5 text-sm font-semibold text-white transition-transform hover:scale-[1.02] lg:hidden"
         style={{ boxShadow: "var(--shadow-float)" }}
       >
-        <Sparkles className="h-4 w-4 text-[var(--brand-tint)]" />
+        <Sparkles className="h-4 w-4" />
         Ask Genie
       </Link>
+
+      {/* Replace Cart Confirmation Modal */}
+      <Modal
+        open={mismatch !== null}
+        title="Start a new cart?"
+        onClose={() => setMismatch(null)}
+      >
+        <p className="text-sm text-[var(--ink-muted)]">
+          Your cart already has items from{" "}
+          <strong className="text-[var(--ink)]">{mismatch?.currentName}</strong>.
+          Replace it with items from{" "}
+          <strong className="text-[var(--ink)]">{mismatch?.newName}</strong>?
+        </p>
+        <div className="mt-5 flex gap-3">
+          <button
+            type="button"
+            onClick={() => setMismatch(null)}
+            className="flex-1 rounded-[10px] border border-[var(--line)] py-2.5 text-sm font-semibold text-[var(--ink)]"
+          >
+            Keep current
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              const target = mismatch;
+              setMismatch(null);
+              if (target) {
+                await addDish(target.dishId, 1, true);
+              }
+            }}
+            className="flex-1 rounded-[10px] bg-[var(--brand-cta)] py-2.5 text-sm font-semibold text-white"
+          >
+            Start new cart
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

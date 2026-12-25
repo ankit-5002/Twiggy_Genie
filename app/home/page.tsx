@@ -16,10 +16,11 @@ export default async function HomePage() {
     <AppShell
       cityLabel={profile.city ?? "City"}
       userName={user.name}
-      showCartPanel
+      showCartPanel={false}
     >
       <Suspense>
         <HomeClient
+          userName={user.name}
           city={profile.city ?? "Bengaluru"}
           diet={profile.diet ?? "veg"}
           budgetDefault={profile.budgetDefault}
