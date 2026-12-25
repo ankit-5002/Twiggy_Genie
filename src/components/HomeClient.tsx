@@ -139,7 +139,7 @@ export function HomeClient({
     if (maxEta) params.set("max_eta_minutes", maxEta);
     if (maxPrice) params.set("max_price", maxPrice);
     if (includeClosed) params.set("include_closed", "true");
-    params.set("limit", "20");
+    params.set("limit", "10");
 
     try {
       const res = await fetch(`/api/restaurants?${params.toString()}`, {
@@ -172,7 +172,7 @@ export function HomeClient({
       if (maxEta) params.set("max_eta_minutes", maxEta);
       if (maxPrice) params.set("max_price", maxPrice);
       if (includeClosed) params.set("include_closed", "true");
-      params.set("limit", "20");
+      params.set("limit", "10");
 
       try {
         const res = await fetch(`/api/restaurants?${params.toString()}`, {
