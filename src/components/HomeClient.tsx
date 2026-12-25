@@ -221,9 +221,20 @@ export function HomeClient({
       .slice(0, 2);
   }, [restaurants]);
 
-  // Guarantee zero duplicate photos across craving tiles, curated spots, and every restaurant card
+  const availableCuisineList = includeClosed
+    ? (availableAllCuisines ?? FILTER_CUISINES)
+    : (availableOpenCuisines ?? FILTER_CUISINES);
+
+  const visibleCravingTiles = useMemo(() => {
+    const allowed = new Set(availableCuisineList);
+    return CRAVING_TILES.filter(
+      (tile) => allowed.has(tile.cuisine) || cuisine === tile.cuisine,
+    );
+  }, [availableCuisineList, cuisine]);
+
+  // Guarantee zero duplicate photos across visible craving tiles, curated spots, and every restaurant card
   const { curatedImages, gridImages } = useMemo(() => {
-    const used = new Set<string>(CRAVING_TILES.map((t) => t.image));
+    const used = new Set<string>(visibleCravingTiles.map((t) => t.image));
     const cMap = new Map<string, string>();
     for (const rest of curated) {
       const dishName = rest.matching_dishes[0]?.name ?? rest.cuisine;
@@ -239,7 +250,7 @@ export function HomeClient({
     }
     const gMap = assignUniqueRestaurantImages(restaurants, used);
     return { curatedImages: cMap, gridImages: gMap };
-  }, [curated, restaurants]);
+  }, [curated, restaurants, visibleCravingTiles]);
 
   async function handleQuickAdd(dishId: string, restaurantName: string) {
     const res = await addDish(dishId, 1, false);
@@ -292,8 +303,8 @@ export function HomeClient({
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
-            {CRAVING_TILES.map((tile) => {
+          <div className="grid grid-cols-3 gap-2.5 sm:flex sm:flex-wrap">
+            {visibleCravingTiles.map((tile) => {
               const active = cuisine === tile.cuisine;
               return (
                 <button
@@ -304,7 +315,7 @@ export function HomeClient({
                   }
                   aria-pressed={active}
                   className={cn(
-                    "group flex flex-col items-center gap-2 rounded-2xl border bg-[var(--surface)] p-2.5 transition-all",
+                    "group flex flex-col items-center gap-2 rounded-2xl border bg-[var(--surface)] p-2.5 transition-all sm:w-[104px]",
                     active
                       ? "border-[var(--brand)] ring-1 ring-[var(--brand)]"
                       : "border-[var(--line)] hover:border-[var(--brand)]",
@@ -665,20 +676,16 @@ export function HomeClient({
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => updateFilter({ cuisine: "South Indian" })}
-              className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
-            >
-              Light {mealPeriod}
-            </button>
-            <button
-              type="button"
-              onClick={() => updateFilter({ cuisine: "Biryani" })}
-              className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
-            >
-              Spicy biryani
-            </button>
+            {visibleCravingTiles.slice(0, 2).map((tile) => (
+              <button
+                key={tile.cuisine}
+                type="button"
+                onClick={() => updateFilter({ cuisine: tile.cuisine })}
+                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
+              >
+                {tile.label}
+              </button>
+            ))}
             <button
               type="button"
               onClick={() => updateFilter({ maxEta: "30" })}

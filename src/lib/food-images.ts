@@ -269,5 +269,7 @@ export const CRAVING_TILES: readonly {
   { label: "North Indian", cuisine: "North Indian", image: IMG("north-indian") },
   { label: "Chinese", cuisine: "Chinese", image: IMG("chinese") },
   { label: "Street Food", cuisine: "Street Food", image: IMG("street-food") },
+  { label: "Healthy", cuisine: "Healthy", image: IMG("healthy") },
+  { label: "Seafood", cuisine: "Seafood", image: IMG("seafood") },
   { label: "Desserts", cuisine: "Desserts", image: IMG("desserts") },
 ];
