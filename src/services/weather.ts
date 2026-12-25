@@ -43,7 +43,7 @@ export async function getCityWeather(
       `&timezone=Asia%2FKolkata`;
 
     const res = await fetch(url, {
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(1200),
       cache: "no-store",
     });
     if (!res.ok) {

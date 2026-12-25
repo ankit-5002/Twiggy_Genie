@@ -37,10 +37,23 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
+// Module-level short cache so page navigations render cart & active order instantly
+// instead of blocking on two fresh DB requests every time AppShell remounts.
+const CACHE_TTL_MS = 10_000;
+let cachedCart: ApiCartResponse | null = null;
+let cachedActiveOrder: ApiOrder | null = null;
+let cachedAt = 0;
+
+export function clearCartClientCache(): void {
+  cachedCart = null;
+  cachedActiveOrder = null;
+  cachedAt = 0;
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [cart, setCart] = useState<ApiCartResponse | null>(null);
-  const [activeOrder, setActiveOrder] = useState<ApiOrder | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [cart, setCart] = useState<ApiCartResponse | null>(cachedCart);
+  const [activeOrder, setActiveOrder] = useState<ApiOrder | null>(cachedActiveOrder);
+  const [loading, setLoading] = useState(cachedAt === 0);
   const [busyDishId, setBusyDishId] = useState<string | null>(null);
   const { showToast } = useToast();
 
@@ -49,6 +62,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/cart", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as ApiCartResponse;
+        cachedCart = data;
+        cachedAt = Date.now();
         setCart(data);
       }
     } finally {
@@ -63,8 +78,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const data = (await res.json()) as { orders: ApiOrder[] };
         const active = data.orders.find(
           (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED",
-        );
-        setActiveOrder(active ?? null);
+        ) ?? null;
+        cachedActiveOrder = active;
+        cachedAt = Date.now();
+        setActiveOrder(active);
       }
     } catch {
       // non-fatal
@@ -72,6 +89,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (Date.now() - cachedAt < CACHE_TTL_MS) {
+      return;
+    }
     let cancelled = false;
     async function init() {
       try {
@@ -80,14 +100,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           fetch("/api/orders", { cache: "no-store" }),
         ]);
         if (!cancelled && cartRes.ok) {
-          setCart((await cartRes.json()) as ApiCartResponse);
+          const nextCart = (await cartRes.json()) as ApiCartResponse;
+          cachedCart = nextCart;
+          setCart(nextCart);
         }
         if (!cancelled && ordersRes.ok) {
           const data = (await ordersRes.json()) as { orders: ApiOrder[] };
           const active = data.orders.find(
             (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED",
-          );
-          setActiveOrder(active ?? null);
+          ) ?? null;
+          cachedActiveOrder = active;
+          setActiveOrder(active);
+        }
+        if (!cancelled) {
+          cachedAt = Date.now();
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -145,6 +171,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, errorMessage: msg };
         }
 
+        cachedCart = json;
+        cachedAt = Date.now();
         setCart(json);
         showToast(replaceCart ? "Started a new cart" : "Added to cart", "success");
         return { ok: true };
@@ -178,6 +206,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           await refreshCart();
           return false;
         }
+        cachedCart = json;
+        cachedAt = Date.now();
         setCart(json);
         return true;
       } catch {
@@ -195,7 +225,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/cart", { method: "DELETE" });
       if (res.ok) {
-        setCart((await res.json()) as ApiCartResponse);
+        const emptyCart = (await res.json()) as ApiCartResponse;
+        cachedCart = emptyCart;
+        cachedAt = Date.now();
+        setCart(emptyCart);
       }
     } catch {
       showToast("Could not clear the cart.", "error");
