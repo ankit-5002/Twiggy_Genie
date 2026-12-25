@@ -232,21 +232,15 @@ export function HomeClient({
     );
   }, [availableCuisineList, cuisine]);
 
-  // Guarantee zero duplicate photos across visible craving tiles, curated spots, and every restaurant card
+  // Match curated cards truthfully to their dish photo; keep grid restaurants distinct
   const { curatedImages, gridImages } = useMemo(() => {
     const used = new Set<string>(visibleCravingTiles.map((t) => t.image));
     const cMap = new Map<string, string>();
     for (const rest of curated) {
       const dishName = rest.matching_dishes[0]?.name ?? rest.cuisine;
       const dishImg = getDishImage(dishName, rest.id);
-      if (!used.has(dishImg)) {
-        cMap.set(rest.id, dishImg);
-        used.add(dishImg);
-      } else {
-        const fallback = assignUniqueRestaurantImages([rest], used).get(rest.id)!;
-        cMap.set(rest.id, fallback);
-        used.add(fallback);
-      }
+      cMap.set(rest.id, dishImg);
+      used.add(dishImg);
     }
     const gMap = assignUniqueRestaurantImages(restaurants, used);
     return { curatedImages: cMap, gridImages: gMap };
@@ -273,9 +267,9 @@ export function HomeClient({
   const genieDish = geniePick?.matching_dishes[0];
 
   return (
-    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-      {/* Left 8 Columns: Cravings, Curated Picks, Filterable Grid */}
-      <div className="space-y-9 lg:col-span-8">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_290px] xl:grid-cols-[1fr_300px]">
+      {/* Left Main Column: Cravings, Curated Picks, Filterable Grid */}
+      <div className="min-w-0 space-y-8">
         {/* Mobile search box (desktop uses centered topbar pill) */}
         <div className="relative md:hidden">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
@@ -303,7 +297,7 @@ export function HomeClient({
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 sm:flex sm:flex-wrap">
+          <div className="grid grid-cols-3 gap-3 sm:flex sm:flex-wrap">
             {visibleCravingTiles.map((tile) => {
               const active = cuisine === tile.cuisine;
               return (
@@ -315,14 +309,14 @@ export function HomeClient({
                   }
                   aria-pressed={active}
                   className={cn(
-                    "group flex flex-col items-center gap-2 rounded-2xl border bg-[var(--surface)] p-2.5 transition-all sm:w-[104px]",
+                    "group flex flex-col items-center gap-2 rounded-2xl border bg-[var(--surface)] px-3 py-3.5 transition-all sm:min-w-[116px] sm:flex-1",
                     active
                       ? "border-[var(--brand)] ring-1 ring-[var(--brand)]"
                       : "border-[var(--line)] hover:border-[var(--brand)]",
                   )}
                   style={{ boxShadow: "var(--shadow-card)" }}
                 >
-                  <span className="h-14 w-14 overflow-hidden rounded-full bg-[var(--surface-warm)] sm:h-16 sm:w-16">
+                  <span className="h-16 w-16 overflow-hidden rounded-full bg-[var(--surface-warm)] sm:h-[72px] sm:w-[72px]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={tile.image}
@@ -330,7 +324,7 @@ export function HomeClient({
                       className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
                     />
                   </span>
-                  <span className="truncate text-xs font-semibold text-[var(--ink)]">
+                  <span className="truncate text-xs font-semibold text-[var(--ink)] sm:text-sm">
                     {tile.label}
                   </span>
                 </button>
@@ -642,27 +636,27 @@ export function HomeClient({
         </section>
       </div>
 
-      {/* Right 4 Columns: Sticky Genie Concierge + Live Cart Panel */}
-      <aside className="hidden space-y-5 lg:sticky lg:top-24 lg:col-span-4 lg:block">
+      {/* Right Sticky Rail (compact): Genie Concierge + Live Cart Panel */}
+      <aside className="hidden space-y-4 lg:sticky lg:top-24 lg:block">
         {/* Genie Concierge Card */}
         <section
           aria-labelledby="genie-card-heading"
-          className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface-warm)] p-5"
+          className="space-y-3.5 rounded-2xl border border-[var(--line)] bg-[var(--surface-warm)] p-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" />
-              {getTimeGreeting()} · {capitalizeDiet(diet)}
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ink-muted)]">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
+              <span className="truncate">{getTimeGreeting()} · {capitalizeDiet(diet)}</span>
             </span>
-            <span className="text-[11px] font-bold tracking-wide text-[var(--brand-cta)]">
+            <span className="shrink-0 text-[10px] font-bold tracking-wide text-[var(--brand-cta)]">
               TWIGGY GENIE
             </span>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <h2
               id="genie-card-heading"
-              className="text-xl font-bold leading-snug text-[var(--ink)]"
+              className="text-lg font-bold leading-snug text-[var(--ink)]"
             >
               What sounds good today, {firstName}?
             </h2>
@@ -681,7 +675,7 @@ export function HomeClient({
                 key={tile.cuisine}
                 type="button"
                 onClick={() => updateFilter({ cuisine: tile.cuisine })}
-                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
+                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
               >
                 {tile.label}
               </button>
@@ -689,7 +683,7 @@ export function HomeClient({
             <button
               type="button"
               onClick={() => updateFilter({ maxEta: "30" })}
-              className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
+              className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
             >
               Under 30 min
             </button>
@@ -703,21 +697,23 @@ export function HomeClient({
                   ? `/genie?q=${encodeURIComponent(weatherQuery)}`
                   : "/genie"
             }
-            className="flex h-11 w-full items-center justify-center rounded-xl bg-[var(--brand-cta)] px-4 text-sm font-bold text-white transition-colors hover:bg-[var(--brand-hover)]"
+            className="flex h-10 w-full items-center justify-center rounded-xl bg-[var(--brand-cta)] px-3 text-xs font-bold text-white transition-colors hover:bg-[var(--brand-hover)]"
           >
-            {genieDish ? `Try ${genieDish.name}` : "Ask Genie"}
+            <span className="truncate">
+              {genieDish ? `Try ${genieDish.name}` : "Ask Genie"}
+            </span>
           </Link>
         </section>
 
         {/* Live Cart Panel */}
         <section
           aria-labelledby="home-cart-heading"
-          className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5"
+          className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4"
         >
-          <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
+          <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
             <h2
               id="home-cart-heading"
-              className="text-base font-bold text-[var(--ink)]"
+              className="text-sm font-bold text-[var(--ink)]"
             >
               Your cart
             </h2>
@@ -727,8 +723,8 @@ export function HomeClient({
           </div>
 
           {!cart || cart.lines.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-xl bg-[var(--surface-warm)] px-4 py-8 text-center">
-              <ShoppingBag className="h-6 w-6 text-[var(--ink-muted)]" />
+            <div className="flex flex-col items-center gap-2 rounded-xl bg-[var(--surface-warm)] px-3 py-6 text-center">
+              <ShoppingBag className="h-5 w-5 text-[var(--ink-muted)]" />
               <p className="text-sm font-bold text-[var(--ink)]">
                 Your cart is empty
               </p>

@@ -68,7 +68,7 @@ function ShellInner({
     <div className="flex min-h-screen flex-col bg-[var(--surface-page)] pb-24 lg:pb-0">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 md:px-6 lg:h-[72px]">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 md:px-6 lg:h-[72px]">
           <div className="flex min-w-0 items-center gap-3 shrink-0">
             <Link
               href="/home"
@@ -224,7 +224,7 @@ function ShellInner({
       </header>
 
       {/* Main Content */}
-      <div className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 pb-10 md:px-6">
+      <div className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-6 pb-10 md:px-6">
         {showCartPanel ? (
           <div className="lg:grid lg:grid-cols-[1fr_340px] lg:gap-8">
             <main className="min-w-0">{children}</main>
@@ -247,7 +247,7 @@ function ShellInner({
 
       {/* Warm Editorial Footer */}
       <footer className="hidden border-t border-[var(--line)] bg-[var(--surface-warm)]/60 lg:block">
-        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-6 py-4 text-xs text-[var(--ink-muted)]">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-6 py-4 text-xs text-[var(--ink-muted)]">
           <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
             <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand)] text-white">
               <MapPin className="h-3.5 w-3.5 fill-current" />
