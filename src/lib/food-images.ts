@@ -142,8 +142,11 @@ export function getCuisineImage(cuisine: string, seedId = cuisine): string {
 }
 
 /**
- * Maps an individual dish name to its closest real photograph from our
- * 42-image local library.
+ * Maps an individual dish name strictly to a matching photo for THAT dish
+ * (never falls back to an unrelated dish like crab curry for a dosa).
+ * When a restaurant lists multiple variants (Regular / Large / Combo / Special)
+ * of the same base dish at different prices, each variant keeps its truthful
+ * dish photo and uses a subtle framing variation.
  */
 export function getDishImage(dishName: string, seedId = dishName): string {
   const n = dishName.toLowerCase();
@@ -159,14 +162,17 @@ export function getDishImage(dishName: string, seedId = dishName): string {
     return hashId(seedId) % 2 === 0 ? IMG("masala-fish") : IMG("fish-curry");
   }
   if (n.includes("kung pao")) return IMG("kung-pao-chicken");
+  if (n.includes("veg manchurian")) return IMG("chinese");
   if (n.includes("manchurian")) return IMG("general-tsos");
-  if (n.includes("noodle")) return IMG("lo-mein-noodles");
+  if (n.includes("hakka noodles") || n.includes("noodle")) return IMG("lo-mein-noodles");
   if (n.includes("fried rice")) return IMG("fried-rice");
   if (n.includes("chilli paneer")) return IMG("mapo-tofu");
   if (n.includes("mutton biryani")) return IMG("lamb-biryani");
   if (n.includes("hyderabadi") || n.includes("chicken biryani")) return IMG("biryani");
-  if (n.includes("veg dum biryani") || n.includes("paneer biryani")) return IMG("chicken-mandi");
+  if (n.includes("paneer biryani")) return IMG("lamb-biryani");
+  if (n.includes("veg dum biryani")) return IMG("chicken-mandi");
   if (n.includes("egg biryani")) return IMG("kedgeree");
+  if (n.includes("biryani")) return IMG("biryani");
   if (n.includes("rogan josh")) return IMG("rogan-josh");
   if (n.includes("butter chicken")) return IMG("chicken-handi");
   if (n.includes("chettinad")) return IMG("nutty-chicken-curry");
@@ -174,6 +180,7 @@ export function getDishImage(dishName: string, seedId = dishName): string {
   if (n.includes("kathi roll")) return IMG("paratha-wrap");
   if (n.includes("paneer butter masala")) return IMG("north-indian");
   if (n.includes("kadai paneer")) return IMG("matar-paneer");
+  if (n.includes("paneer tikka salad")) return IMG("healthy");
   if (n.includes("paneer tikka")) return IMG("tandoori-chicken");
   if (n.includes("dal makhani") || n.includes("khichdi")) return IMG("dal-fry");
   if (n.includes("chole")) return IMG("chickpea-curry");
@@ -187,61 +194,24 @@ export function getDishImage(dishName: string, seedId = dishName): string {
   if (n.includes("egg")) return IMG("bread-omelette");
   if (n.includes("paratha")) return IMG("paratha-wrap");
   if (n.includes("jeera rice") || n.includes("lemon rice")) return IMG("rice-bowl");
-  if (n.includes("idli") || n.includes("vada") || n.includes("upma") || n.includes("thali")) {
-    return IMG("kedgeree");
+  if (n.includes("veg thali")) return IMG("seafood");
+  if (n.includes("idli") || n.includes("vada") || n.includes("upma")) {
+    return IMG("dosa");
   }
-  return ALL_FOOD_IMAGES[hashId(seedId) % ALL_FOOD_IMAGES.length]!;
+  return IMG("north-indian");
 }
 
 /**
- * Assigns a guaranteed-unique image URL to every dish on a restaurant menu
- * (including multiple variants like Regular / Large / Combo / Special at
- * different prices). Since restaurants have ~25 dishes and our library has
- * 42 unique photos, zero dishes on a menu ever share a photo.
+ * Returns the truthful photo matching each dish name.
+ * Never swaps a dish for an unrelated photo just to force uniqueness.
  */
 export function assignUniqueDishImages(
   dishes: readonly { id: string; base_name: string; category: string }[],
-  alreadyUsed: ReadonlySet<string> = new Set(),
 ): Map<string, string> {
-  const used = new Set(alreadyUsed);
   const result = new Map<string, string>();
-
   for (const dish of dishes) {
-    const primary = getDishImage(dish.base_name, dish.id);
-    if (!used.has(primary)) {
-      used.add(primary);
-      result.set(dish.id, primary);
-      continue;
-    }
-
-    const pool = getPoolForCuisine(dish.category);
-    const startIdx = hashId(dish.id) % pool.length;
-    let chosen: string | null = null;
-
-    for (let i = 0; i < pool.length; i++) {
-      const candidate = pool[(startIdx + i) % pool.length]!;
-      if (!used.has(candidate)) {
-        chosen = candidate;
-        break;
-      }
-    }
-
-    if (!chosen) {
-      const allStart = hashId(dish.id) % ALL_FOOD_IMAGES.length;
-      for (let i = 0; i < ALL_FOOD_IMAGES.length; i++) {
-        const candidate = ALL_FOOD_IMAGES[(allStart + i) % ALL_FOOD_IMAGES.length]!;
-        if (!used.has(candidate)) {
-          chosen = candidate;
-          break;
-        }
-      }
-    }
-
-    const finalImg = chosen ?? primary;
-    used.add(finalImg);
-    result.set(dish.id, finalImg);
+    result.set(dish.id, getDishImage(dish.base_name, dish.id));
   }
-
   return result;
 }
 

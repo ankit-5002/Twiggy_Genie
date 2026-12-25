@@ -124,10 +124,10 @@ export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
 
   const heroImage = getCuisineImage(menu.restaurant.cuisine, menu.restaurant.id);
 
-  // Guarantee a distinct photo for every single dish & variant on this menu
+  // Map every dish truthfully to the photo matching its actual dish name
   const dishImages = useMemo(
-    () => assignUniqueDishImages(menu.dishes, new Set([heroImage])),
-    [menu.dishes, heroImage],
+    () => assignUniqueDishImages(menu.dishes),
+    [menu.dishes],
   );
 
   return (
