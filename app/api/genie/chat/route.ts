@@ -336,7 +336,7 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError(
       429,
       "RATE_LIMITED",
-      "Genie is busy right now. Please try again in a moment.",
+      "All AI model limits are exceeded right now. Please try again in a moment.",
     );
   } catch (err) {
     if (mcpClient) {
