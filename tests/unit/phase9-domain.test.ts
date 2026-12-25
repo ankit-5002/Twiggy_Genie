@@ -4,6 +4,7 @@ import { suggestionContext } from "@/domain/suggestions";
 import {
   buildFallbackSpeechSummary,
   extractRupeeAmounts,
+  normalizeAudioMime,
   verifySpeechAmounts,
 } from "@/domain/voice";
 
@@ -74,5 +75,24 @@ describe("Phase 9 domain helpers (Hinglish, suggestions, voice safety)", () => {
     const fb = buildFallbackSpeechSummary({ itemCount: 2, totalRupees: 293 });
     expect(fb).toContain("₹293");
     expect(fb).toContain("2 items");
+  });
+
+  it("strips codec parameters from browser audio MIME types for Sarvam STT", () => {
+    expect(normalizeAudioMime("audio/webm;codecs=opus")).toEqual({
+      mimeType: "audio/webm",
+      filename: "voice.webm",
+    });
+    expect(normalizeAudioMime("audio/mp4;codecs=mp4a.40.2")).toEqual({
+      mimeType: "audio/mp4",
+      filename: "voice.mp4",
+    });
+    expect(normalizeAudioMime("audio/ogg;codecs=opus")).toEqual({
+      mimeType: "audio/ogg",
+      filename: "voice.ogg",
+    });
+    expect(normalizeAudioMime("")).toEqual({
+      mimeType: "audio/webm",
+      filename: "voice.webm",
+    });
   });
 });
