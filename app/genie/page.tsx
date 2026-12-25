@@ -29,7 +29,7 @@ export default async function GeniePage({
     <AppShell
       cityLabel={profile.city ?? "City"}
       userName={user.name}
-      showCartPanel
+      showCartPanel={false}
     >
       <GenieClient
         initialQuery={params.q ?? ""}

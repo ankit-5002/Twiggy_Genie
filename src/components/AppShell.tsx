@@ -65,53 +65,59 @@ function ShellInner({
   ];
 
   return (
-    <div className="min-h-screen bg-[var(--surface)] pb-24 lg:pb-8">
+    <div className="flex min-h-screen flex-col bg-[var(--surface-page)] pb-24 lg:pb-0">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-3 px-4 md:px-6 lg:h-16">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 md:px-6 lg:h-[72px]">
+          <div className="flex min-w-0 items-center gap-3 shrink-0">
             <Link
               href="/home"
-              className="text-xl font-bold tracking-tight text-[var(--brand)]"
+              className="flex items-center gap-2 rounded-md"
             >
-              Twiggy
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--brand)] text-white">
+                <MapPin className="h-5 w-5 fill-current text-white" />
+              </span>
+              <span className="text-xl font-bold tracking-tight text-[var(--ink)]">
+                Twiggy
+              </span>
             </Link>
             <Link
               href="/profile"
-              className="inline-flex h-10 max-w-[160px] items-center gap-1 rounded-full bg-[var(--surface-warm)] px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--brand-tint)]"
+              className="inline-flex h-9 max-w-[160px] items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface-warm)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand)]"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
               <span className="truncate">{cityLabel}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
             </Link>
           </div>
 
-          {/* Desktop search */}
+          {/* Desktop centered pill search */}
           <form
             onSubmit={handleSearchSubmit}
-            className="hidden flex-1 max-w-md items-center lg:flex"
+            className="hidden flex-1 max-w-md items-center md:flex"
           >
             <div className="relative w-full">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
               <input
                 type="search"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                placeholder="Search dishes or restaurants"
+                placeholder={`Search dishes, cuisines, or ${cityLabel} spots`}
                 aria-label="Search dishes or restaurants"
-                className="h-11 w-full rounded-[10px] border border-[var(--line)] bg-[var(--surface-warm)] pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+                className="h-10 w-full rounded-full border border-[var(--line)] bg-[var(--surface-warm)] pl-10 pr-4 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand)] focus:bg-[var(--surface)]"
               />
             </div>
           </form>
 
           {/* Desktop actions */}
-          <nav className="hidden items-center gap-2 lg:flex">
+          <nav className="hidden items-center gap-3 lg:flex shrink-0">
             <Link
               href="/genie"
               className={cn(
-                "inline-flex h-11 items-center gap-1.5 rounded-[10px] px-3.5 text-sm font-semibold transition-colors",
+                "inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors",
                 pathname.startsWith("/genie")
-                  ? "bg-[var(--brand-tint)] text-[var(--brand)]"
-                  : "text-[var(--ink)] hover:bg-[var(--surface-warm)]",
+                  ? "bg-[var(--brand-tint)] text-[var(--brand-cta)]"
+                  : "text-[var(--ink)] hover:text-[var(--brand-cta)]",
               )}
             >
               <Sparkles className="h-4 w-4 text-[var(--brand)]" />
@@ -119,16 +125,14 @@ function ShellInner({
             </Link>
             <Link
               href="/cart"
-              className="relative inline-flex h-11 items-center gap-1.5 rounded-[10px] px-3 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-warm)]"
+              className="relative inline-flex h-10 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-[var(--ink)] hover:text-[var(--brand-cta)]"
               aria-label={`Cart with ${itemCount} items`}
             >
               <ShoppingBag className="h-4 w-4" />
               <span>Cart</span>
-              {itemCount > 0 && (
-                <span className="rounded-full bg-[var(--brand)] px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
-                  {itemCount}
-                </span>
-              )}
+              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--rating-green)] px-1.5 font-mono text-xs font-semibold tabular-nums text-white">
+                {itemCount}
+              </span>
             </Link>
 
             <div className="relative">
@@ -136,10 +140,10 @@ function ShellInner({
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-expanded={menuOpen}
-                className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-[var(--line)] px-3 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-warm)]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-warm)] px-3.5 text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
               >
                 <User className="h-4 w-4 text-[var(--ink-muted)]" />
-                <span className="max-w-[100px] truncate">{userName}</span>
+                <span className="max-w-[110px] truncate">{userName}</span>
                 <ChevronDown className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
               </button>
               {menuOpen && (
@@ -220,12 +224,12 @@ function ShellInner({
       </header>
 
       {/* Main Content */}
-      <div className="mx-auto max-w-[1280px] px-4 pt-5 md:px-6">
+      <div className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-6 pb-10 md:px-6">
         {showCartPanel ? (
           <div className="lg:grid lg:grid-cols-[1fr_340px] lg:gap-8">
             <main className="min-w-0">{children}</main>
             <aside className="hidden lg:block">
-              <div className="sticky top-24 rounded-2xl bg-[var(--surface-warm)] p-4">
+              <div className="sticky top-24 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
                 <CartPanel
                   cart={cart}
                   busyDishId={busyDishId}
@@ -240,6 +244,20 @@ function ShellInner({
           <main className="min-w-0">{children}</main>
         )}
       </div>
+
+      {/* Warm Editorial Footer */}
+      <footer className="hidden border-t border-[var(--line)] bg-[var(--surface-warm)]/60 lg:block">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-6 py-4 text-xs text-[var(--ink-muted)]">
+          <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand)] text-white">
+              <MapPin className="h-3.5 w-3.5 fill-current" />
+            </span>
+            <span className="font-bold">Twiggy</span>
+            <span className="font-normal text-[var(--ink-muted)]">· {cityLabel}</span>
+          </span>
+          <span>Delivering safely across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai &amp; Pune</span>
+        </div>
+      </footer>
 
       {/* Phone Active Order Bar */}
       {activeOrder && (

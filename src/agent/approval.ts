@@ -74,6 +74,24 @@ export function hasPreviewInPreviousAssistantTurn(
   return false;
 }
 
+export function didPreviousAssistantAskToCancel(
+  messages: readonly SimpleUiMessage[],
+): boolean {
+  let skippedLatestUser = false;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i]!;
+    if (!skippedLatestUser && msg.role === "user") {
+      skippedLatestUser = true;
+      continue;
+    }
+    if (msg.role === "assistant") {
+      const text = extractMessageText(msg);
+      return /\bcancel/i.test(text) && text.includes("?");
+    }
+  }
+  return false;
+}
+
 export function canExecuteOrderTool(options: {
   toolName: string;
   messages: readonly SimpleUiMessage[];
@@ -107,14 +125,25 @@ export function canExecuteOrderTool(options: {
     if (options.explicitAction === "approve_cancel_order") {
       return { allowed: true };
     }
-    if (!isExplicitCancelConfirmation(options.latestUserText)) {
+    const askedToCancel = didPreviousAssistantAskToCancel(options.messages);
+    const repliedYesOrCancel =
+      isExplicitConfirmation(options.latestUserText) ||
+      isExplicitCancelConfirmation(options.latestUserText);
+    if (askedToCancel && repliedYesOrCancel) {
+      return { allowed: true };
+    }
+    if (!askedToCancel) {
       return {
         allowed: false,
         reason:
-          "Refused in code: ask the customer to explicitly confirm cancelling this order first.",
+          "Refused in code: ask the customer once to confirm cancelling this specific order before calling cancel_order.",
       };
     }
-    return { allowed: true };
+    return {
+      allowed: false,
+      reason:
+        "Refused in code: wait for the customer to reply 'yes' or 'cancel' to confirm cancellation.",
+    };
   }
 
   return { allowed: true };

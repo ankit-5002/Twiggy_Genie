@@ -441,23 +441,33 @@ async function syncOrderEvents(
     now,
   );
 
-  for (const ev of reached) {
-    await db
-      .insert(orderEvents)
-      .values({
-        orderId: order.id,
-        status: ev.status,
-        at: ev.at,
-      })
-      .onConflictDoNothing({
-        target: [orderEvents.orderId, orderEvents.status],
-      });
-  }
-
-  const stored = await db
+  let stored = await db
     .select()
     .from(orderEvents)
     .where(eq(orderEvents.orderId, order.id));
+
+  const existingStatuses = new Set(stored.map((e) => e.status));
+  const missing = reached.filter((ev) => !existingStatuses.has(ev.status));
+
+  if (missing.length > 0) {
+    await db
+      .insert(orderEvents)
+      .values(
+        missing.map((ev) => ({
+          orderId: order.id,
+          status: ev.status,
+          at: ev.at,
+        })),
+      )
+      .onConflictDoNothing({
+        target: [orderEvents.orderId, orderEvents.status],
+      });
+
+    stored = await db
+      .select()
+      .from(orderEvents)
+      .where(eq(orderEvents.orderId, order.id));
+  }
 
   stored.sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id);
   return stored.map((e) => ({
@@ -931,16 +941,95 @@ export async function listOrders(
     .where(eq(orders.userId, userId))
     .orderBy(desc(orders.createdAt));
 
-  const results: OrderSummaryOutput[] = [];
-  for (const { order, restaurantName } of orderRows) {
-    const items = await db
+  if (orderRows.length === 0) {
+    return [];
+  }
+
+  const orderIds = orderRows.map((r) => r.order.id);
+  const [allItems, allEvents] = await Promise.all([
+    db
       .select()
       .from(orderItems)
-      .where(eq(orderItems.orderId, order.id));
-    const events = await syncOrderEvents(db, order, now);
-    results.push(buildOrderSummary(order, restaurantName, items, events, now));
+      .where(inArray(orderItems.orderId, orderIds)),
+    db
+      .select()
+      .from(orderEvents)
+      .where(inArray(orderEvents.orderId, orderIds)),
+  ]);
+
+  const itemsByOrder = new Map<string, (typeof orderItems.$inferSelect)[]>();
+  for (const item of allItems) {
+    const list = itemsByOrder.get(item.orderId) ?? [];
+    list.push(item);
+    itemsByOrder.set(item.orderId, list);
   }
-  return results;
+
+  const eventsByOrder = new Map<string, (typeof orderEvents.$inferSelect)[]>();
+  for (const ev of allEvents) {
+    const list = eventsByOrder.get(ev.orderId) ?? [];
+    list.push(ev);
+    eventsByOrder.set(ev.orderId, list);
+  }
+
+  const missingValues: { orderId: string; status: OrderStatus; at: Date }[] = [];
+  for (const { order } of orderRows) {
+    const reached = getReachedOrderEvents(
+      {
+        placedAt: order.placedAt,
+        acceptedAt: order.acceptedAt,
+        preparingAt: order.preparingAt,
+        outForDeliveryAt: order.outForDeliveryAt,
+        deliveredAt: order.deliveredAt,
+        cancelledAt: order.cancelledAt,
+        etaMinutes: order.etaMinutes,
+      },
+      now,
+    );
+    const existing = new Set((eventsByOrder.get(order.id) ?? []).map((e) => e.status));
+    for (const ev of reached) {
+      if (!existing.has(ev.status)) {
+        missingValues.push({
+          orderId: order.id,
+          status: ev.status,
+          at: ev.at,
+        });
+      }
+    }
+  }
+
+  if (missingValues.length > 0) {
+    await db
+      .insert(orderEvents)
+      .values(missingValues)
+      .onConflictDoNothing({
+        target: [orderEvents.orderId, orderEvents.status],
+      });
+
+    const refreshedEvents = await db
+      .select()
+      .from(orderEvents)
+      .where(inArray(orderEvents.orderId, orderIds));
+
+    eventsByOrder.clear();
+    for (const ev of refreshedEvents) {
+      const list = eventsByOrder.get(ev.orderId) ?? [];
+      list.push(ev);
+      eventsByOrder.set(ev.orderId, list);
+    }
+  }
+
+  return orderRows.map(({ order, restaurantName }) => {
+    const items = itemsByOrder.get(order.id) ?? [];
+    const evs = eventsByOrder.get(order.id) ?? [];
+    evs.sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id);
+    return buildOrderSummary(
+      order,
+      restaurantName,
+      items,
+      evs.map((e) => ({ id: e.id, status: e.status as OrderStatus, at: e.at })),
+      now,
+    );
+  });
 }
 
 export async function trackOrder(

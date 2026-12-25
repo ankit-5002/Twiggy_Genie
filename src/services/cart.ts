@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { AppDb } from "@/db/client";
-import { cartItems, carts, cities, dishes, restaurants } from "@/db/schema";
+import { cartItems, carts, dishes, restaurants } from "@/db/schema";
 import {
   DEFAULT_DELIVERY_FEE,
   DEFAULT_HIGH_VALUE_LIMIT,
@@ -21,7 +21,7 @@ import {
   type Violation,
 } from "@/domain/rules";
 import { generateOpaqueId } from "@/domain/tokens";
-import { requireOnboardedProfile } from "./catalogue";
+import { loadCatalogue, requireOnboardedProfile } from "./catalogue";
 import { ServiceError } from "./errors";
 
 export interface CartSettings {
@@ -143,14 +143,17 @@ export async function viewCart(
     settings?: CartSettings;
   },
 ): Promise<CartView> {
-  const profile = await requireOnboardedProfile(db, userId);
   const pricingSettings = getPricingSettings(options?.settings);
 
-  const [cart] = await db
-    .select()
-    .from(carts)
-    .where(and(eq(carts.userId, userId), eq(carts.status, "open")))
-    .limit(1);
+  const [profile, openCartRows] = await Promise.all([
+    requireOnboardedProfile(db, userId),
+    db
+      .select()
+      .from(carts)
+      .where(and(eq(carts.userId, userId), eq(carts.status, "open")))
+      .limit(1),
+  ]);
+  const cart = openCartRows[0];
 
   if (!cart || !cart.restaurantId) {
     return {
@@ -168,20 +171,22 @@ export async function viewCart(
     };
   }
 
-  const [restaurant] = await db
-    .select()
-    .from(restaurants)
-    .where(eq(restaurants.id, cart.restaurantId))
-    .limit(1);
-
-  const itemRows = await db
-    .select({
-      item: cartItems,
-      dish: dishes,
-    })
-    .from(cartItems)
-    .innerJoin(dishes, eq(cartItems.dishId, dishes.id))
-    .where(eq(cartItems.cartId, cart.id));
+  const [[restaurant], itemRows, catalogue] = await Promise.all([
+    db
+      .select()
+      .from(restaurants)
+      .where(eq(restaurants.id, cart.restaurantId))
+      .limit(1),
+    db
+      .select({
+        item: cartItems,
+        dish: dishes,
+      })
+      .from(cartItems)
+      .innerJoin(dishes, eq(cartItems.dishId, dishes.id))
+      .where(eq(cartItems.cartId, cart.id)),
+    loadCatalogue(db),
+  ]);
 
   const merged = mergeAvoidAllergens(
     profile.allergens,
@@ -252,11 +257,7 @@ export async function viewCart(
 
   let etaMinutes = 0;
   if (restaurant && lines.length > 0) {
-    const [cityRow] = await db
-      .select()
-      .from(cities)
-      .where(eq(cities.name, restaurant.city))
-      .limit(1);
+    const cityRow = catalogue.citiesByName.get(restaurant.city);
     const cityCentre = cityRow
       ? { lat: cityRow.centreLat, lng: cityRow.centreLng }
       : { lat: 0, lng: 0 };
@@ -308,29 +309,24 @@ export async function addToCart(
   const quantity = input.quantity ?? 1;
   validateQuantity(quantity, false);
 
-  const profile = await requireOnboardedProfile(db, userId);
-
-  const [dish] = await db
-    .select()
-    .from(dishes)
-    .where(eq(dishes.id, input.dishId))
-    .limit(1);
-  if (!dish) {
+  const [profile, dishWithRestRows] = await Promise.all([
+    requireOnboardedProfile(db, userId),
+    db
+      .select({ dish: dishes, restaurant: restaurants })
+      .from(dishes)
+      .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+      .where(eq(dishes.id, input.dishId))
+      .limit(1),
+  ]);
+  const dishWithRest = dishWithRestRows[0];
+  if (!dishWithRest) {
     throw new ServiceError(
       "DISH_NOT_FOUND",
       404,
       `Dish '${input.dishId}' was not found. Use search_restaurants or get_menu for valid dish ids.`,
     );
   }
-
-  const [restaurant] = await db
-    .select()
-    .from(restaurants)
-    .where(eq(restaurants.id, dish.restaurantId))
-    .limit(1);
-  if (!restaurant) {
-    throw new ServiceError("DISH_NOT_FOUND", 404, "Restaurant for this dish was not found.");
-  }
+  const { dish, restaurant } = dishWithRest;
   if (!restaurant.isOpen) {
     throw new ServiceError(
       "RESTAURANT_CLOSED",
@@ -530,25 +526,21 @@ export async function updateCart(
       return;
     }
 
-    const [dish] = await tx
-      .select()
+    const [dishWithRest] = await tx
+      .select({ dish: dishes, restaurant: restaurants })
       .from(dishes)
+      .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
       .where(eq(dishes.id, input.dishId))
       .limit(1);
-    if (!dish) {
+    if (!dishWithRest) {
       throw new ServiceError("DISH_NOT_FOUND", 404, "Dish not found.");
     }
-
-    const [restaurant] = await tx
-      .select()
-      .from(restaurants)
-      .where(eq(restaurants.id, dish.restaurantId))
-      .limit(1);
-    if (!restaurant || !restaurant.isOpen) {
+    const { dish, restaurant } = dishWithRest;
+    if (!restaurant.isOpen) {
       throw new ServiceError(
         "RESTAURANT_CLOSED",
         409,
-        `${restaurant?.name ?? "This restaurant"} is currently closed and cannot take orders.`,
+        `${restaurant.name} is currently closed and cannot take orders.`,
       );
     }
 

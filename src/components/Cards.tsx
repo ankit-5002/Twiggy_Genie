@@ -5,9 +5,9 @@ import Link from "next/link";
 import { Lock, Star, Clock, AlertTriangle } from "lucide-react";
 import type { ApiCartResponse, ApiDishSummary, ApiRestaurantCard } from "./types";
 import { formatMinutes, formatRupees, getPriceBandText } from "@/lib/format";
+import { getCuisineImage, getDishImage } from "@/lib/food-images";
 import {
   BillSummary,
-  CoverBlock,
   EmptyState,
   QuantityStepper,
   SpiceDots,
@@ -30,12 +30,15 @@ export function RestaurantCard({
       className="group block overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] transition-shadow hover:shadow-[var(--shadow-float)]"
       style={{ boxShadow: "var(--shadow-card)" }}
     >
-      <div className="relative">
-        <CoverBlock
-          id={restaurant.id}
-          cuisine={restaurant.cuisine}
-          muted={!restaurant.is_open}
-          className="rounded-none"
+      <div className="relative aspect-video w-full overflow-hidden bg-[var(--surface-warm)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={getCuisineImage(restaurant.cuisine, restaurant.id)}
+          alt={restaurant.name}
+          className={cn(
+            "h-full w-full object-cover transition-transform duration-200 group-hover:scale-105",
+            !restaurant.is_open && "opacity-55 grayscale",
+          )}
         />
         {!restaurant.is_open && (
           <span className="absolute left-3 top-3 rounded-full bg-[var(--warning-tint)] px-2.5 py-1 text-xs font-medium text-[var(--warning)]">
@@ -131,12 +134,17 @@ export function DishRow({
       </div>
 
       <div className="relative flex flex-col items-center">
-        <CoverBlock
-          id={`${restaurantId}-${dish.id}`}
-          cuisine={dish.base_name}
-          ratio="square"
-          muted={blocked || !restaurantOpen}
-        />
+        <div className="h-[88px] w-[88px] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-warm)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={getDishImage(dish.base_name, `${restaurantId}-${dish.id}`)}
+            alt={dish.base_name}
+            className={cn(
+              "h-full w-full object-cover",
+              (blocked || !restaurantOpen) && "opacity-50 grayscale",
+            )}
+          />
+        </div>
         <div className="-mt-5">
           {blocked ? (
             <span className="inline-flex h-9 items-center gap-1 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--blocked)]">

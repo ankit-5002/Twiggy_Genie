@@ -63,6 +63,22 @@ export function normalizeAudioMime(rawMime: string | null | undefined): {
   }
 }
 
+export function formatTextForSpeech(text: string): string {
+  return (
+    text
+      // Break up "<restaurant number> (₹<price>)" so TTS pauses clearly and never merges the two numbers.
+      .replace(/(\d+)\s*\(\s*₹\s*([\d,]+)\s*\)/g, "$1, for $2 rupees.")
+      // Convert remaining "(₹<price>)" parentheticals cleanly.
+      .replace(/\(\s*₹\s*([\d,]+)\s*\)/g, ", for $1 rupees")
+      // Convert standalone "₹272" to "272 rupees" for natural Indian TTS reading.
+      .replace(/₹\s*([\d,]+)/g, "$1 rupees")
+      // Clean up accidental double punctuation / whitespace.
+      .replace(/\.\s*\./g, ".")
+      .replace(/\s{2,}/g, " ")
+      .trim()
+  );
+}
+
 export function buildFallbackSpeechSummary(options: {
   itemCount?: number;
   totalRupees?: number;

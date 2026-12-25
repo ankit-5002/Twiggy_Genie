@@ -26,7 +26,7 @@ export default async function RestaurantMenuPage({
     <AppShell
       cityLabel={profile.city ?? "City"}
       userName={user.name}
-      showCartPanel
+      showCartPanel={false}
     >
       <MenuClient menu={menu} />
     </AppShell>
