@@ -55,6 +55,17 @@ export async function ensureProfile(
   db: AppDb,
   userId: string,
 ): Promise<ProfileRecord> {
+  // Read first: avoids an unnecessary write round-trip on 99.9% of requests.
+  const existing = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .limit(1);
+
+  if (existing[0]) {
+    return toProfileRecord(existing[0]);
+  }
+
   await db
     .insert(profiles)
     .values({ userId })

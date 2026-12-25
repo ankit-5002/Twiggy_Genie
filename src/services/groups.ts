@@ -167,6 +167,123 @@ export async function createGroupOrder(
   };
 }
 
+/**
+ * Creates a group order using either the given restaurantId or the host's
+ * current open cart restaurant, copying any existing cart items from that
+ * restaurant into the group under the host's member row.
+ */
+export async function createGroupOrderFromCart(
+  db: AppDb,
+  hostUserId: string,
+  hostName: string,
+  restaurantId?: string,
+): Promise<{
+  group_id: string;
+  token: string;
+  expires_at: string;
+  share_path: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  copied_item_count: number;
+}> {
+  const [openCart] = await db
+    .select()
+    .from(carts)
+    .where(and(eq(carts.userId, hostUserId), eq(carts.status, "open")))
+    .limit(1);
+
+  const targetRestaurantId = restaurantId?.trim() || openCart?.restaurantId || null;
+  if (!targetRestaurantId) {
+    throw new ServiceError(
+      "CART_EMPTY",
+      400,
+      "Add a dish or choose a restaurant before creating a group order link.",
+    );
+  }
+
+  const [restaurant] = await db
+    .select()
+    .from(restaurants)
+    .where(eq(restaurants.id, targetRestaurantId))
+    .limit(1);
+  if (!restaurant) {
+    throw new ServiceError("NOT_FOUND", 404, "Restaurant not found.");
+  }
+
+  const created = await createGroupOrder(db, hostUserId, hostName, restaurant.id);
+  let copiedCount = 0;
+
+  if (openCart && openCart.restaurantId === restaurant.id) {
+    const existingItems = await db
+      .select({ item: cartItems, dish: dishes })
+      .from(cartItems)
+      .innerJoin(dishes, eq(cartItems.dishId, dishes.id))
+      .where(eq(cartItems.cartId, openCart.id));
+
+    if (existingItems.length > 0) {
+      const profile = await requireOnboardedProfile(db, hostUserId);
+      const [hostMember] = await db
+        .select()
+        .from(groupMembers)
+        .where(
+          and(
+            eq(groupMembers.groupId, created.group_id),
+            eq(groupMembers.userId, hostUserId),
+            eq(groupMembers.isHost, true),
+          ),
+        )
+        .limit(1);
+
+      if (hostMember) {
+        const now = new Date();
+        const safeItems = existingItems.filter(
+          ({ dish }) =>
+            checkDish(
+              {
+                name: dish.name,
+                vegType: dish.vegType as VegType,
+                jainFriendly: dish.jainFriendly,
+                allergens: dish.allergens,
+              },
+              {
+                diet: profile.diet,
+                allergens: profile.allergens,
+                avoidTerms: profile.avoidTerms,
+              },
+            ).ok,
+        );
+        if (safeItems.length > 0) {
+          await db.transaction(async (tx) => {
+            await tx.insert(groupItems).values(
+              safeItems.map(({ item }) => ({
+                id: generateOpaqueId("gi_"),
+                groupId: created.group_id,
+                memberId: hostMember.id,
+                dishId: item.dishId,
+                quantity: item.quantity,
+                createdAt: now,
+                updatedAt: now,
+              })),
+            );
+            await tx
+              .update(groupOrders)
+              .set({ version: sql`${groupOrders.version} + 1`, updatedAt: now })
+              .where(eq(groupOrders.id, created.group_id));
+          });
+          copiedCount = safeItems.reduce((sum, x) => sum + x.item.quantity, 0);
+        }
+      }
+    }
+  }
+
+  return {
+    ...created,
+    restaurant_id: restaurant.id,
+    restaurant_name: restaurant.name,
+    copied_item_count: copiedCount,
+  };
+}
+
 export async function getGroupView(
   db: AppDb,
   token: string,

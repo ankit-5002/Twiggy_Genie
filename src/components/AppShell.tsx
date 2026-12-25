@@ -18,7 +18,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { formatMinutes, formatOrderStatus, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { CartProvider, useCart } from "./CartContext";
+import { CartProvider, clearCartClientCache, useCart } from "./CartContext";
 import { CartPanel } from "./Cards";
 import { ToastProvider } from "./ToastProvider";
 
@@ -44,6 +44,7 @@ function ShellInner({
 
   async function handleLogout() {
     setMenuOpen(false);
+    clearCartClientCache();
     await authClient.signOut();
     router.push("/");
     router.refresh();

@@ -63,6 +63,7 @@ export function buildSystemPrompt(ctx: PromptContext): string {
     "- Never call place_order unless the customer just explicitly confirmed that exact preview. If a limit or ₹2,000 acknowledgement is required, show the total again and wait for a second yes.",
     "- If the customer mentions an ingredient to avoid in this message (including Hinglish like 'bina moongfali' or 'no anda'), pass it in avoid_allergens.",
     "- If a dish is not available in the customer's city (for example chicken biryani in Delhi), say so honestly and offer a real alternative from search_restaurants.",
+    "- If the customer asks to order with friends or create/share a group order link, call create_group_order (it automatically uses their current cart's restaurant and copies their already-added items into the link). Return the shareable link clearly.",
     "",
     "Ask versus act order (first match wins):",
     "1. Blocked: if a requested dish or every candidate fails diet, allergen, closed-restaurant, or budget rules, ALWAYS explicitly state what was blocked and why BEFORE offering or adding any safe alternative from a real search. Never silently substitute another dish.",
