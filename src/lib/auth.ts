@@ -29,12 +29,6 @@ export function createAuth(db: AppDb, cfg: AppConfig) {
       enabled: true,
       minPasswordLength: 8,
     },
-    session: {
-      cookieCache: {
-        enabled: true,
-        maxAge: 60, // seconds — avoids DB session lookup on every click/SSR render
-      },
-    },
     socialProviders: googleConfigured
       ? {
           google: {
