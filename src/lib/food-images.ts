@@ -259,17 +259,73 @@ export function assignUniqueRestaurantImages(
   return result;
 }
 
-export const CRAVING_TILES: readonly {
+export interface CravingTile {
+  slug: string;
   label: string;
+  tagline: string;
   cuisine: string;
   image: string;
-}[] = [
-  { label: "Biryani", cuisine: "Biryani", image: IMG("biryani") },
-  { label: "Dosa", cuisine: "South Indian", image: IMG("dosa") },
-  { label: "North Indian", cuisine: "North Indian", image: IMG("north-indian") },
-  { label: "Chinese", cuisine: "Chinese", image: IMG("chinese") },
-  { label: "Street Food", cuisine: "Street Food", image: IMG("street-food") },
-  { label: "Healthy", cuisine: "Healthy", image: IMG("healthy") },
-  { label: "Seafood", cuisine: "Seafood", image: IMG("seafood") },
-  { label: "Desserts", cuisine: "Desserts", image: IMG("desserts") },
+}
+
+export const CRAVING_TILES: readonly CravingTile[] = [
+  {
+    slug: "biryani",
+    label: "Biryani",
+    tagline: "Fragrant saffron rice layered with rich spices to make every meal special.",
+    cuisine: "Biryani",
+    image: IMG("biryani"),
+  },
+  {
+    slug: "dosa",
+    label: "Dosa",
+    tagline: "Crisp golden dosas and warm South Indian comfort served fresh to your door.",
+    cuisine: "South Indian",
+    image: IMG("dosa"),
+  },
+  {
+    slug: "north-indian",
+    label: "North Indian",
+    tagline: "Rich gravies, smoky tandoor favourites, and buttery naan straight from the kadai.",
+    cuisine: "North Indian",
+    image: IMG("north-indian"),
+  },
+  {
+    slug: "chinese",
+    label: "Chinese",
+    tagline: "Wok-tossed noodles, fiery Manchurian, and hearty bowls made to order.",
+    cuisine: "Chinese",
+    image: IMG("chinese"),
+  },
+  {
+    slug: "street-food",
+    label: "Street Food",
+    tagline: "Tangy chaats, buttered pav, and bold Indian street classics anytime you crave them.",
+    cuisine: "Street Food",
+    image: IMG("street-food"),
+  },
+  {
+    slug: "healthy",
+    label: "Healthy",
+    tagline: "Fresh grain bowls, protein-packed salads, and wholesome bites that feel light.",
+    cuisine: "Healthy",
+    image: IMG("healthy"),
+  },
+  {
+    slug: "seafood",
+    label: "Seafood",
+    tagline: "Coastal curries, spiced fish fry, and fresh catches cooked with bold masalas.",
+    cuisine: "Seafood",
+    image: IMG("seafood"),
+  },
+  {
+    slug: "desserts",
+    label: "Desserts",
+    tagline: "Warm gulab jamun, creamy rasmalai, and sweet treats to end every meal right.",
+    cuisine: "Desserts",
+    image: IMG("desserts"),
+  },
 ];
+
+export function getCravingBySlug(slug: string): CravingTile | null {
+  return CRAVING_TILES.find((t) => t.slug === slug.toLowerCase()) ?? null;
+}

@@ -298,38 +298,26 @@ export function HomeClient({
           </div>
 
           <div className="grid grid-cols-3 gap-3 sm:flex sm:flex-wrap">
-            {visibleCravingTiles.map((tile) => {
-              const active = cuisine === tile.cuisine;
-              return (
-                <button
-                  key={tile.cuisine}
-                  type="button"
-                  onClick={() =>
-                    updateFilter({ cuisine: active ? null : tile.cuisine })
-                  }
-                  aria-pressed={active}
-                  className={cn(
-                    "group flex flex-col items-center gap-2 rounded-2xl border bg-[var(--surface)] px-3 py-3.5 transition-all sm:min-w-[116px] sm:flex-1",
-                    active
-                      ? "border-[var(--brand)] ring-1 ring-[var(--brand)]"
-                      : "border-[var(--line)] hover:border-[var(--brand)]",
-                  )}
-                  style={{ boxShadow: "var(--shadow-card)" }}
-                >
-                  <span className="h-16 w-16 overflow-hidden rounded-full bg-[var(--surface-warm)] sm:h-[72px] sm:w-[72px]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={tile.image}
-                      alt={tile.label}
-                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                    />
-                  </span>
-                  <span className="truncate text-xs font-semibold text-[var(--ink)] sm:text-sm">
-                    {tile.label}
-                  </span>
-                </button>
-              );
-            })}
+            {visibleCravingTiles.map((tile) => (
+              <Link
+                key={tile.slug}
+                href={`/cravings/${tile.slug}`}
+                className="group flex flex-col items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-3 py-3.5 transition-all hover:border-[var(--brand)] sm:min-w-[116px] sm:flex-1"
+                style={{ boxShadow: "var(--shadow-card)" }}
+              >
+                <span className="h-16 w-16 overflow-hidden rounded-full bg-[var(--surface-warm)] sm:h-[72px] sm:w-[72px]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={tile.image}
+                    alt={tile.label}
+                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  />
+                </span>
+                <span className="truncate text-xs font-semibold text-[var(--ink)] sm:text-sm">
+                  {tile.label}
+                </span>
+              </Link>
+            ))}
           </div>
         </section>
 
