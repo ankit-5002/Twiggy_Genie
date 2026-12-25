@@ -1,4 +1,5 @@
 import { getDb } from "@/db/client";
+import { normalizeAudioMime } from "@/domain/voice";
 import { jsonError } from "@/lib/api-error";
 import { isSameOrigin, requireSessionCaller } from "@/lib/caller";
 import { getConfig } from "@/lib/config";
@@ -61,8 +62,12 @@ export async function POST(request: Request): Promise<Response> {
       ? langRaw.trim()
       : "hi-IN";
 
+  const { mimeType, filename } = normalizeAudioMime(file.type);
+  const audioBytes = await file.arrayBuffer();
+  const cleanBlob = new Blob([audioBytes], { type: mimeType });
+
   const upstreamForm = new FormData();
-  upstreamForm.append("file", file, file.name || "voice.webm");
+  upstreamForm.append("file", cleanBlob, filename);
   upstreamForm.append("model", model);
   upstreamForm.append("mode", "codemix");
   upstreamForm.append("language_code", languageCode);
@@ -78,12 +83,15 @@ export async function POST(request: Request): Promise<Response> {
     });
 
     if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
       console.error(
         JSON.stringify({
           level: "error",
           event: "sarvam_stt_error",
           status: res.status,
           model,
+          mimeType,
+          detail: errBody.slice(0, 200),
         }),
       );
       return jsonError(502, "VOICE_UNAVAILABLE", "Could not transcribe audio. Please try again or type instead.");

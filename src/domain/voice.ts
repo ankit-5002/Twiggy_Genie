@@ -30,6 +30,39 @@ export function verifySpeechAmounts(
   return { ok: unverified.length === 0, unverified };
 }
 
+/**
+ * Strips codec parameters (e.g. "audio/webm;codecs=opus" -> "audio/webm")
+ * and returns a clean MIME type + matching filename for Sarvam STT uploads.
+ */
+export function normalizeAudioMime(rawMime: string | null | undefined): {
+  mimeType: string;
+  filename: string;
+} {
+  const base = (rawMime ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  switch (base) {
+    case "audio/mp4":
+    case "audio/x-m4a":
+    case "audio/m4a":
+      return { mimeType: "audio/mp4", filename: "voice.mp4" };
+    case "audio/ogg":
+      return { mimeType: "audio/ogg", filename: "voice.ogg" };
+    case "audio/wav":
+    case "audio/x-wav":
+    case "audio/wave":
+      return { mimeType: "audio/wav", filename: "voice.wav" };
+    case "audio/mpeg":
+    case "audio/mp3":
+      return { mimeType: "audio/mpeg", filename: "voice.mp3" };
+    case "audio/aac":
+      return { mimeType: "audio/aac", filename: "voice.aac" };
+    case "audio/flac":
+      return { mimeType: "audio/flac", filename: "voice.flac" };
+    case "audio/webm":
+    default:
+      return { mimeType: "audio/webm", filename: "voice.webm" };
+  }
+}
+
 export function buildFallbackSpeechSummary(options: {
   itemCount?: number;
   totalRupees?: number;

@@ -25,6 +25,7 @@ import {
   VegMark,
 } from "./primitives";
 import type { ApiDishSummary, ApiOrder, ApiPreviewResponse } from "./types";
+import { normalizeAudioMime } from "@/domain/voice";
 import { formatMinutes, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -380,12 +381,13 @@ export function GenieClient({
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(recordChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        const { mimeType, filename } = normalizeAudioMime(recorder.mimeType);
+        const blob = new Blob(recordChunksRef.current, { type: mimeType });
         if (blob.size === 0) return;
         setIsTranscribing(true);
         try {
           const form = new FormData();
-          form.append("file", blob, "voice.webm");
+          form.append("file", blob, filename);
           form.append("language_code", "hi-IN");
           const res = await fetch("/api/voice/stt", { method: "POST", body: form });
           if (!res.ok) {
