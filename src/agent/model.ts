@@ -22,12 +22,12 @@ export interface ModelFactoryEnv {
 
 // This is the ONLY file in the repository that names LLM models.
 const DEFAULT_MODELS: Readonly<Record<LlmProvider, string>> = {
-  google: "gemini-3-flash-preview",
+  google: "gemini-3.1-flash-lite",
   groq: "openai/gpt-oss-120b",
   openrouter: "google/gemini-2.5-flash",
 };
 
-const AUTO_GOOGLE_BACKUP_MODEL = "gemini-3.1-flash-lite";
+const AUTO_GOOGLE_BACKUP_MODEL = "gemini-3-flash-preview";
 const AUTO_GROQ_FALLBACK_MODEL = "openai/gpt-oss-120b";
 
 export function parseModelSpec(
@@ -67,21 +67,21 @@ export function getModelCandidates(env: ModelFactoryEnv): ModelSpec[] {
     }
   }
 
-  // Fast Google Flash-Lite backup before falling back across providers
+  // Automatic Groq backup first when GROQ_API_KEY is present (cross-provider isolation)
+  if (
+    env.GROQ_API_KEY &&
+    !list.some((x) => x.provider === "groq")
+  ) {
+    list.push({ provider: "groq", model: AUTO_GROQ_FALLBACK_MODEL });
+  }
+
+  // Secondary Google backup model
   if (
     env.GOOGLE_GENERATIVE_AI_API_KEY &&
     primaryProvider === "google" &&
     !list.some((x) => x.provider === "google" && x.model === AUTO_GOOGLE_BACKUP_MODEL)
   ) {
     list.push({ provider: "google", model: AUTO_GOOGLE_BACKUP_MODEL });
-  }
-
-  // Automatic Groq backup when GROQ_API_KEY is present and no Groq fallback is listed
-  if (
-    env.GROQ_API_KEY &&
-    !list.some((x) => x.provider === "groq")
-  ) {
-    list.push({ provider: "groq", model: AUTO_GROQ_FALLBACK_MODEL });
   }
 
   return list;

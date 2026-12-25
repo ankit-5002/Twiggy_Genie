@@ -1,10 +1,12 @@
 import { createMCPClient } from "@ai-sdk/mcp";
 import {
   convertToModelMessages,
+  createUIMessageStreamResponse,
   stepCountIs,
   streamText,
   type ToolSet,
   type UIMessage,
+  type UIMessageChunk,
 } from "ai";
 import { z } from "zod";
 import {
@@ -206,6 +208,7 @@ export async function POST(request: Request): Promise<Response> {
 
     let lastError: unknown = null;
     for (const spec of candidates) {
+      let streamError: unknown = null;
       try {
         const model = createLanguageModel(spec, cfg);
         const result = streamText({
@@ -214,26 +217,108 @@ export async function POST(request: Request): Promise<Response> {
           messages: modelMessages,
           tools,
           stopWhen: stepCountIs(8),
-          onFinish: async () => {
-            if (mcpClient) {
-              await mcpClient.close().catch(() => {});
-              mcpClient = null;
+          maxRetries: 0,
+          onError: ({ error }) => {
+            streamError = error;
+          },
+        });
+
+        const uiStream = result.toUIMessageStream();
+        const reader = uiStream.getReader();
+        const buffered: UIMessageChunk[] = [];
+        let candidateFailed = false;
+        let streamDone = false;
+
+        // Peek until the first content chunk (text/tool) so async 429/quota
+        // errors from the primary model trigger fallback seamlessly.
+        while (true) {
+          const next = await reader.read();
+          if (next.done) {
+            streamDone = true;
+            break;
+          }
+          const chunk = next.value;
+          if (chunk.type === "error") {
+            const errCandidate = streamError ?? new Error(chunk.errorText);
+            if (isRetryableModelError(errCandidate)) {
+              lastError = errCandidate;
+              candidateFailed = true;
+              console.warn(
+                JSON.stringify({
+                  level: "warn",
+                  event: "genie_model_fallback",
+                  provider: spec.provider,
+                  model: spec.model,
+                }),
+              );
+              await reader.cancel().catch(() => {});
+              break;
+            }
+            buffered.push(chunk);
+            break;
+          }
+          buffered.push(chunk);
+          if (
+            chunk.type === "text-delta" ||
+            chunk.type === "tool-input-start" ||
+            chunk.type === "tool-input-available" ||
+            chunk.type === "reasoning-delta" ||
+            chunk.type === "finish"
+          ) {
+            break;
+          }
+        }
+
+        if (candidateFailed) {
+          continue;
+        }
+
+        const activeClient = mcpClient;
+        mcpClient = null;
+        const replayStream = new ReadableStream<UIMessageChunk>({
+          async start(controller) {
+            try {
+              for (const chunk of buffered) {
+                controller.enqueue(chunk);
+              }
+              if (!streamDone) {
+                while (true) {
+                  const next = await reader.read();
+                  if (next.done) break;
+                  controller.enqueue(next.value);
+                }
+              }
+              controller.close();
+            } catch (streamErr) {
+              controller.error(streamErr);
+            } finally {
+              if (activeClient) {
+                await activeClient.close().catch(() => {});
+              }
             }
           },
-          onError: async () => {
-            if (mcpClient) {
-              await mcpClient.close().catch(() => {});
-              mcpClient = null;
+          async cancel() {
+            await reader.cancel().catch(() => {});
+            if (activeClient) {
+              await activeClient.close().catch(() => {});
             }
           },
         });
 
-        return result.toUIMessageStreamResponse();
+        return createUIMessageStreamResponse({ stream: replayStream });
       } catch (err) {
         lastError = err;
         if (!isRetryableModelError(err)) {
           throw err;
         }
+        console.warn(
+          JSON.stringify({
+            level: "warn",
+            event: "genie_model_fallback",
+            provider: spec.provider,
+            model: spec.model,
+          }),
+        );
       }
     }
 
