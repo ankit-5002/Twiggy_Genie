@@ -4,6 +4,7 @@ import {
   createUIMessageStreamResponse,
   stepCountIs,
   streamText,
+  tool,
   type ToolSet,
   type UIMessage,
   type UIMessageChunk,
@@ -26,8 +27,10 @@ import { buildSystemPrompt } from "@/agent/prompt";
 import { suggestionContext } from "@/domain/suggestions";
 import { getDb } from "@/db/client";
 import { jsonError } from "@/lib/api-error";
+import { getAuth } from "@/lib/auth";
 import { isSameOrigin, requireSessionCaller } from "@/lib/caller";
 import { getConfig } from "@/lib/config";
+import { createGroupOrderFromCart } from "@/services/groups";
 import { ensureProfile } from "@/services/profile";
 import { checkRateLimit } from "@/services/rate-limit";
 import { createToken } from "@/services/tokens";
@@ -197,13 +200,56 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
 
+    const sessionInfo = await getAuth().api.getSession({ headers: request.headers });
+    const hostName = sessionInfo?.user?.name ?? "Host";
+    const reqOrigin = (() => {
+      try {
+        return new URL(request.url).origin;
+      } catch {
+        return cfg.APP_URL.replace(/\/+$/, "");
+      }
+    })();
+
     const rawTools = (await mcpClient.tools()) as ToolSet;
-    const tools = wrapGatedTools(
+    const mcpTools = wrapGatedTools(
       rawTools,
       simpleMessages,
       latestUserText,
       parsed.data.action,
     );
+    // Genie-only local tool (keeps /mcp strictly at 9 tools)
+    const tools: ToolSet = {
+      ...mcpTools,
+      create_group_order: tool({
+        description:
+          "Create a shareable 3-hour group order link so friends can add their own dishes (checked against their own diet/allergens). Automatically uses the current cart's restaurant and copies the host's cart items into the group.",
+        inputSchema: z.object({
+          restaurant_id: z
+            .string()
+            .trim()
+            .min(1)
+            .optional()
+            .describe("Optional restaurant ID (e.g. R001). Omit to use the current cart's restaurant."),
+        }),
+        execute: async ({ restaurant_id }) => {
+          const created = await createGroupOrderFromCart(
+            db,
+            auth.caller.userId,
+            hostName,
+            restaurant_id,
+          );
+          return {
+            group_id: created.group_id,
+            restaurant_id: created.restaurant_id,
+            restaurant_name: created.restaurant_name,
+            share_path: created.share_path,
+            share_url: `${reqOrigin}${created.share_path}`,
+            copied_item_count: created.copied_item_count,
+            expires_at: created.expires_at,
+          };
+        },
+      }),
+    };
     const modelMessages = await convertToModelMessages(uiMessages);
 
     let lastError: unknown = null;

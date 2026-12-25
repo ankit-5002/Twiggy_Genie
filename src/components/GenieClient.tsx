@@ -7,15 +7,19 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
+  ExternalLink,
   Loader2,
   Mic,
   Send,
   Sparkles,
   Square,
+  Users,
   Volume2,
   VolumeX,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useCart } from "./CartContext";
 import {
   BillSummary,
@@ -39,6 +43,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   place_order: "Placing order",
   track_order: "Checking order status",
   cancel_order: "Cancelling order",
+  create_group_order: "Creating group link",
 };
 
 const MUTATING_TOOLS = new Set([
@@ -94,6 +99,71 @@ function parseMcpOutput(raw: unknown): Record<string, unknown> | null {
     }
   }
   return rec;
+}
+
+function GroupLinkCard({
+  restaurantName,
+  sharePath,
+  shareUrl,
+  copiedCount,
+}: {
+  restaurantName: string;
+  sharePath: string;
+  shareUrl: string;
+  copiedCount: number;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    const target = shareUrl || `${window.location.origin}${sharePath}`;
+    await navigator.clipboard.writeText(target);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div
+      className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4"
+      style={{ boxShadow: "var(--shadow-card)" }}
+    >
+      <div className="flex items-start gap-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-[var(--brand)]">
+          <Users className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-[var(--ink)]">
+            Group order link ready · {restaurantName}
+          </p>
+          <p className="text-xs text-[var(--ink-muted)]">
+            {copiedCount > 0
+              ? `Your ${copiedCount} ${copiedCount === 1 ? "item is" : "items are"} already inside. `
+              : ""}
+            Share this link with friends (valid for 3 hours).
+          </p>
+        </div>
+      </div>
+      <div className="truncate rounded-lg bg-[var(--surface-warm)] px-3 py-2 font-mono text-xs text-[var(--ink-muted)]">
+        {shareUrl || sharePath}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-[var(--brand)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-hover)]"
+        >
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          {copied ? "Link copied" : "Copy link"}
+        </button>
+        <Link
+          href={sharePath}
+          className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+        >
+          <ExternalLink className="h-4 w-4" />
+          Open group order
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 function ToolChip({ part }: { part: ToolPartShape }) {
@@ -587,6 +657,21 @@ export function GenieClient({
             </button>
           </div>
         </div>
+      );
+    }
+
+    if (
+      name === "create_group_order" &&
+      typeof data.share_path === "string"
+    ) {
+      return (
+        <GroupLinkCard
+          key={key}
+          restaurantName={String(data.restaurant_name ?? "Restaurant")}
+          sharePath={data.share_path}
+          shareUrl={typeof data.share_url === "string" ? data.share_url : ""}
+          copiedCount={typeof data.copied_item_count === "number" ? data.copied_item_count : 0}
+        />
       );
     }
 

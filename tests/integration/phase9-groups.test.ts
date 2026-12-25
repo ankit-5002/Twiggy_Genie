@@ -7,12 +7,14 @@ import { dishes, groupOrders, orders, restaurants, user } from "@/db/schema";
 import {
   checkoutGroupToCart,
   createGroupOrder,
+  createGroupOrderFromCart,
   getGroupView,
   joinGroupAsGuest,
   removeGroupItem,
   setGroupItemQuantity,
   setGroupLocked,
 } from "@/services/groups";
+import { addToCart } from "@/services/cart";
 import { placeOrder, previewOrder } from "@/services/orders";
 import { saveProfile } from "@/services/profile";
 
@@ -169,6 +171,15 @@ describeWithDb("Phase 9 group orders (Journey J6 on real Neon)", () => {
         const afterView = await getGroupView(db, created.token, { hostUserId: hostId });
         expect(afterView.status).toBe("ordered");
         expect(afterView.order_id).toBe(order.id);
+
+        // Also test Genie helper: createGroupOrderFromCart copies host's cart items into new group link
+        await addToCart(db, hostId, { dishId: vegDishId!, quantity: 2 });
+        const fromCart = await createGroupOrderFromCart(db, hostId, "Host Veg");
+        expect(fromCart.restaurant_id).toBe(chosenRestId);
+        expect(fromCart.copied_item_count).toBe(2);
+        const copiedView = await getGroupView(db, fromCart.token, { hostUserId: hostId });
+        expect(copiedView.item_count).toBe(2);
+        await db.delete(groupOrders).where(eq(groupOrders.id, fromCart.group_id));
       } finally {
         if (createdGroupId) {
           await db.delete(groupOrders).where(eq(groupOrders.id, createdGroupId));
