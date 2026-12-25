@@ -783,7 +783,21 @@ export function GenieClient({
             className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--error-tint)] px-4 py-3 text-sm text-[var(--error)]"
           >
             <span>
-              Genie is busy right now. Please try again in a moment.
+              {(() => {
+                const raw = error.message?.trim() ?? "";
+                try {
+                  const parsed = JSON.parse(raw) as {
+                    error?: { message?: string };
+                  };
+                  if (parsed?.error?.message) return parsed.error.message;
+                } catch {
+                  // plain text error
+                }
+                if (/limit|quota|429/i.test(raw)) {
+                  return "All AI model limits are exceeded right now. Please try again in a moment.";
+                }
+                return "Genie is busy right now. Please try again in a moment.";
+              })()}
             </span>
           </div>
         )}
