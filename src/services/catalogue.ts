@@ -473,6 +473,33 @@ export async function getMenu(
   };
 }
 
+export async function getCityFilterOptions(
+  db: AppDb,
+  cityName: string,
+): Promise<{
+  openCuisines: string[];
+  allCuisines: string[];
+  hasClosedRestaurants: boolean;
+}> {
+  const cat = await loadCatalogue(db);
+  const cityRests = cat.restaurants.filter((r) => r.city === cityName);
+  const openSet = new Set<string>();
+  const allSet = new Set<string>();
+  let hasClosed = false;
+
+  for (const r of cityRests) {
+    allSet.add(r.cuisine);
+    if (r.isOpen) openSet.add(r.cuisine);
+    else hasClosed = true;
+  }
+
+  return {
+    openCuisines: [...openSet].sort(),
+    allCuisines: [...allSet].sort(),
+    hasClosedRestaurants: hasClosed,
+  };
+}
+
 export async function getCityCentre(
   db: AppDb,
   cityName: string,

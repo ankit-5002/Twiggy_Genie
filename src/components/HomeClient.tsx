@@ -8,6 +8,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Sparkles,
+  Timer,
 } from "lucide-react";
 import { useCart } from "./CartContext";
 import { CartPanel } from "./Cards";
@@ -21,7 +22,6 @@ import {
 import {
   formatMinutes,
   formatRupees,
-  getPriceBandText,
   getTimeGreeting,
   getTimeSuggestionChip,
 } from "@/lib/format";
@@ -67,6 +67,9 @@ export function HomeClient({
   budgetDefault,
   weatherHeadline,
   weatherQuery,
+  availableOpenCuisines,
+  availableAllCuisines,
+  hasClosedRestaurants,
 }: {
   userName: string;
   city: string;
@@ -74,6 +77,9 @@ export function HomeClient({
   budgetDefault: number | null;
   weatherHeadline?: string | null;
   weatherQuery?: string | null;
+  availableOpenCuisines?: readonly string[];
+  availableAllCuisines?: readonly string[];
+  hasClosedRestaurants?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -487,41 +493,52 @@ export function HomeClient({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() =>
-                updateFilter({ includeClosed: includeClosed ? null : "true" })
-              }
-              aria-pressed={includeClosed}
-              className={cn(
-                "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
-                includeClosed
-                  ? "border-[var(--ink)] bg-[var(--ink)] text-white"
-                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
-              )}
-            >
-              Show closed
-            </button>
+            {hasClosedRestaurants !== false && (
+              <button
+                type="button"
+                onClick={() =>
+                  updateFilter({ includeClosed: includeClosed ? null : "true" })
+                }
+                aria-pressed={includeClosed}
+                className={cn(
+                  "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                  includeClosed
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
+                )}
+              >
+                Show closed
+              </button>
+            )}
 
-            {FILTER_CUISINES.map((c) => {
-              const selected = cuisine === c;
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => updateFilter({ cuisine: selected ? null : c })}
-                  aria-pressed={selected}
-                  className={cn(
-                    "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
-                    selected
-                      ? "border-[var(--ink)] bg-[var(--ink)] text-white"
-                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
-                  )}
-                >
-                  {c}
-                </button>
-              );
-            })}
+            {(() => {
+              const basePool = includeClosed
+                ? (availableAllCuisines ?? FILTER_CUISINES)
+                : (availableOpenCuisines ?? FILTER_CUISINES);
+              const visibleCuisines =
+                cuisine && !basePool.includes(cuisine)
+                  ? [...basePool, cuisine]
+                  : basePool;
+              return visibleCuisines.map((c) => {
+                const selected = cuisine === c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => updateFilter({ cuisine: selected ? null : c })}
+                    aria-pressed={selected}
+                    className={cn(
+                      "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                      selected
+                        ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                        : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
+                    )}
+                  >
+                    {c}
+                  </button>
+                );
+              });
+            })()}
           </div>
 
           {/* Safety Hidden Count */}
@@ -565,77 +582,50 @@ export function HomeClient({
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-              {restaurants.map((r) => {
-                const topDish = r.matching_dishes[0];
-                return (
-                  <article
-                    key={r.id}
-                    className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] transition-shadow hover:shadow-[var(--shadow-float)]"
-                    style={{ boxShadow: "var(--shadow-card)" }}
-                  >
-                    <div>
-                      <Link
-                        href={`/restaurants/${r.id}`}
-                        className="relative block aspect-video w-full overflow-hidden bg-[var(--surface-warm)]"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={gridImages.get(r.id) ?? getDishImage(r.name, r.id)}
-                          alt={r.name}
-                          className={cn(
-                            "h-full w-full object-cover transition-transform duration-200 hover:scale-105",
-                            !r.is_open && "opacity-55 grayscale",
-                          )}
-                        />
-                        {!r.is_open && (
-                          <span className="absolute left-2.5 top-2.5 rounded-full bg-[var(--warning-tint)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--warning)]">
-                            Closed now
-                          </span>
-                        )}
-                      </Link>
-                      <div className="space-y-1 p-3.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <Link
-                            href={`/restaurants/${r.id}`}
-                            className="truncate text-[15px] font-bold text-[var(--ink)] hover:text-[var(--brand-cta)]"
-                          >
-                            {r.name}
-                          </Link>
-                          <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--rating-green)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
-                            {r.rating.toFixed(1)} ★
-                          </span>
-                        </div>
-                        <p className="truncate text-xs text-[var(--ink-muted)]">
-                          {r.cuisine} · {r.city}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-[var(--line)] px-3.5 py-2.5">
-                      <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
-                        {formatMinutes(r.eta_minutes)} · {getPriceBandText(r.price_band)}
-                      </span>
-                      {r.is_open && topDish ? (
-                        <button
-                          type="button"
-                          disabled={busyDishId === topDish.id}
-                          onClick={() => void handleQuickAdd(topDish.id, r.name)}
-                          className="text-xs font-bold text-[var(--brand-cta)] hover:underline disabled:opacity-50"
-                        >
-                          + Add
-                        </button>
-                      ) : (
-                        <Link
-                          href={`/restaurants/${r.id}`}
-                          className="text-xs font-semibold text-[var(--ink-muted)] hover:underline"
-                        >
-                          View
-                        </Link>
+              {restaurants.map((r) => (
+                <Link
+                  key={r.id}
+                  href={`/restaurants/${r.id}`}
+                  className="flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] transition-shadow hover:shadow-[var(--shadow-float)]"
+                  style={{ boxShadow: "var(--shadow-card)" }}
+                >
+                  <div className="relative aspect-video w-full overflow-hidden bg-[var(--surface-warm)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={gridImages.get(r.id) ?? getDishImage(r.name, r.id)}
+                      alt={r.name}
+                      className={cn(
+                        "h-full w-full object-cover transition-transform duration-200 hover:scale-105",
+                        !r.is_open && "opacity-55 grayscale",
                       )}
+                    />
+                    {!r.is_open && (
+                      <span className="absolute left-2.5 top-2.5 rounded-full bg-[var(--warning-tint)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--warning)]">
+                        Closed now
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-start justify-between gap-2 p-3.5">
+                    <div className="min-w-0 space-y-1">
+                      <h3 className="truncate text-[15px] font-bold text-[var(--ink)]">
+                        {r.name}
+                      </h3>
+                      <p className="truncate text-xs text-[var(--ink-muted)]">
+                        {r.cuisine} · {r.city}
+                      </p>
                     </div>
-                  </article>
-                );
-              })}
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <span className="inline-flex items-center rounded-full bg-[var(--rating-green)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                        {r.rating.toFixed(1)} ★
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
+                        <Timer className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                        {formatMinutes(r.eta_minutes)}
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
             </div>
           )}
         </section>
