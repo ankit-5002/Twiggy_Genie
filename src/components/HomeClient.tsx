@@ -70,6 +70,8 @@ export function HomeClient({
   availableOpenCuisines,
   availableAllCuisines,
   hasClosedRestaurants,
+  initialRestaurants,
+  initialHidden,
 }: {
   userName: string;
   city: string;
@@ -80,20 +82,38 @@ export function HomeClient({
   availableOpenCuisines?: readonly string[];
   availableAllCuisines?: readonly string[];
   hasClosedRestaurants?: boolean;
+  initialRestaurants?: ApiRestaurantCard[];
+  initialHidden?: ApiHiddenCounts;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { cart, busyDishId, addDish, setQuantity } = useCart();
 
   const [queryInput, setQueryInput] = useState(searchParams.get("q") ?? "");
-  const [restaurants, setRestaurants] = useState<ApiRestaurantCard[]>([]);
-  const [hidden, setHidden] = useState<ApiHiddenCounts>({
-    by_allergen: 0,
-    by_diet: 0,
-    by_price: 0,
-    by_eta: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const [restaurants, setRestaurants] = useState<ApiRestaurantCard[]>(
+    initialRestaurants ?? [],
+  );
+  const [hidden, setHidden] = useState<ApiHiddenCounts>(
+    initialHidden ?? {
+      by_allergen: 0,
+      by_diet: 0,
+      by_price: 0,
+      by_eta: 0,
+    },
+  );
+  const [loading, setLoading] = useState(!initialRestaurants);
+  const initialFilterKeyRef = React.useRef<string | null>(
+    initialRestaurants
+      ? JSON.stringify([
+          searchParams.get("q") ?? "",
+          searchParams.get("cuisine") ?? "",
+          searchParams.get("minRating") ?? "",
+          searchParams.get("maxEta") ?? "",
+          searchParams.get("maxPrice") ?? "",
+          searchParams.get("includeClosed") === "true",
+        ])
+      : null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [mismatch, setMismatch] = useState<{
     dishId: string;
@@ -173,8 +193,23 @@ export function HomeClient({
   }, [q, cuisine, minRating, maxEta, maxPrice, includeClosed]);
 
   useEffect(() => {
+    const filterKey = JSON.stringify([
+      q,
+      cuisine,
+      minRating,
+      maxEta,
+      maxPrice,
+      includeClosed,
+    ]);
+    if (initialFilterKeyRef.current === filterKey) {
+      initialFilterKeyRef.current = null;
+      return;
+    }
+    initialFilterKeyRef.current = null;
+
     let cancelled = false;
     async function run() {
+      setLoading(true);
       const params = new URLSearchParams();
       if (q) params.set("query", q);
       if (cuisine) params.set("cuisine", cuisine);

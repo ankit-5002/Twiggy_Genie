@@ -28,9 +28,11 @@ interface CachedCatalogue {
 }
 
 let catalogueCache: CachedCatalogue | null = null;
+let catalogueInflight: Promise<CachedCatalogue> | null = null;
 
 export function invalidateCatalogueCache(): void {
   catalogueCache = null;
+  catalogueInflight = null;
 }
 
 export async function loadCatalogue(db: AppDb): Promise<CachedCatalogue> {
@@ -38,31 +40,43 @@ export async function loadCatalogue(db: AppDb): Promise<CachedCatalogue> {
   if (catalogueCache && now - catalogueCache.loadedAt < CACHE_TTL_MS) {
     return catalogueCache;
   }
-
-  const [cityRows, restaurantRows, dishRows] = await Promise.all([
-    db.select().from(cities),
-    db.select().from(restaurants),
-    db.select().from(dishes),
-  ]);
-
-  const citiesByName = new Map(cityRows.map((c) => [c.name, c]));
-  const restaurantsById = new Map(restaurantRows.map((r) => [r.id, r]));
-  const dishesByRestaurant = new Map<string, (typeof dishes.$inferSelect)[]>();
-
-  for (const d of dishRows) {
-    const list = dishesByRestaurant.get(d.restaurantId) ?? [];
-    list.push(d);
-    dishesByRestaurant.set(d.restaurantId, list);
+  if (catalogueInflight) {
+    return catalogueInflight;
   }
 
-  catalogueCache = {
-    loadedAt: now,
-    citiesByName,
-    restaurants: restaurantRows,
-    restaurantsById,
-    dishesByRestaurant,
-  };
-  return catalogueCache;
+  catalogueInflight = (async () => {
+    const [cityRows, restaurantRows, dishRows] = await Promise.all([
+      db.select().from(cities),
+      db.select().from(restaurants),
+      db.select().from(dishes),
+    ]);
+
+    const citiesByName = new Map(cityRows.map((c) => [c.name, c]));
+    const restaurantsById = new Map(restaurantRows.map((r) => [r.id, r]));
+    const dishesByRestaurant = new Map<string, (typeof dishes.$inferSelect)[]>();
+
+    for (const d of dishRows) {
+      const list = dishesByRestaurant.get(d.restaurantId) ?? [];
+      list.push(d);
+      dishesByRestaurant.set(d.restaurantId, list);
+    }
+
+    const loaded: CachedCatalogue = {
+      loadedAt: Date.now(),
+      citiesByName,
+      restaurants: restaurantRows,
+      restaurantsById,
+      dishesByRestaurant,
+    };
+    catalogueCache = loaded;
+    return loaded;
+  })();
+
+  try {
+    return await catalogueInflight;
+  } finally {
+    catalogueInflight = null;
+  }
 }
 
 export interface SearchRestaurantsInput {
@@ -186,6 +200,24 @@ export async function searchRestaurants(
   const queryFilter = input.query ? normalizeSearchQuery(input.query) : "";
   const limit = Math.min(Math.max(input.limit ?? 5, 1), 10);
 
+  // If any restaurant in this city has dishes whose OWN name matches queryFilter,
+  // prefer strict dish-name matching so searching "dosa" never returns sweets from
+  // a restaurant merely named "Dosa Point". Restaurant-name searches (e.g. "Chaat Hub 1")
+  // naturally have zero dish-name matches and fall back to matching r.name / r.cuisine.
+  const hasDirectDishMatch = queryFilter
+    ? catalogue.restaurants.some((r) => {
+        if (r.city !== city) return false;
+        if (!input.includeClosed && !r.isOpen) return false;
+        if (cuisineFilter && !r.cuisine.toLowerCase().includes(cuisineFilter)) {
+          return false;
+        }
+        const rawDishes = catalogue.dishesByRestaurant.get(r.id) ?? [];
+        return rawDishes.some((d) =>
+          `${d.name} ${d.baseName}`.toLowerCase().includes(queryFilter),
+        );
+      })
+    : false;
+
   const hidden: HiddenCounts = {
     by_allergen: 0,
     by_diet: 0,
@@ -235,7 +267,9 @@ export async function searchRestaurants(
       }
 
       if (queryFilter) {
-        const haystack = `${d.name} ${d.baseName} ${r.name} ${r.cuisine}`.toLowerCase();
+        const haystack = hasDirectDishMatch
+          ? `${d.name} ${d.baseName}`.toLowerCase()
+          : `${d.name} ${d.baseName} ${r.name} ${r.cuisine}`.toLowerCase();
         if (!haystack.includes(queryFilter)) continue;
       }
       if (input.minSpice !== undefined && d.spiceLevel < input.minSpice) continue;

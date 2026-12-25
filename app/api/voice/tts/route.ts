@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import {
   buildFallbackSpeechSummary,
+  formatTextForSpeech,
   verifySpeechAmounts,
 } from "@/domain/voice";
 import { jsonError } from "@/lib/api-error";
@@ -88,6 +89,8 @@ export async function POST(request: Request): Promise<Response> {
   const hasDevanagari = /[\u0900-\u097F]/.test(spokenText);
   const languageCode = parsed.data.language_code ?? (hasDevanagari ? "hi-IN" : "en-IN");
 
+  const ttsInput = formatTextForSpeech(spokenText);
+
   try {
     const res = await fetch("https://api.sarvam.ai/text-to-speech", {
       method: "POST",
@@ -96,7 +99,7 @@ export async function POST(request: Request): Promise<Response> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        text: spokenText,
+        text: ttsInput,
         language_code: languageCode,
         model,
         speaker,

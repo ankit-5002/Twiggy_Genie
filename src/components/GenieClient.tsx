@@ -398,13 +398,38 @@ export function GenieClient({
       return;
     }
     setVoiceError(null);
-    const trimmed = fullText.replace(/\*\*/g, "").slice(0, 320);
+    let speechText = fullText.replace(/\*\*/g, "").slice(0, 320);
+
+    // When a preview_order tool succeeded in this turn, always speak the exact
+    // verified dishes, quantities, restaurant name, and final bill.
+    const previewPart = [...toolParts]
+      .reverse()
+      .find(
+        (tp) =>
+          getToolNameFromPart(tp) === "preview_order" &&
+          tp.state === "output-available",
+      );
+    const previewData = previewPart
+      ? (parseMcpOutput(previewPart.output) as ApiPreviewResponse | null)
+      : null;
+    if (
+      previewData &&
+      typeof previewData.confirmation_id === "string" &&
+      Array.isArray(previewData.lines) &&
+      previewData.lines.length > 0
+    ) {
+      const itemsSpoken = previewData.lines
+        .map((l) => `${l.quantity} ${l.dish_name}`)
+        .join(", ");
+      speechText = `You are ordering ${itemsSpoken} from ${previewData.restaurant.name}. Your final bill is ₹${previewData.bill.total}. Confirm to place your order.`;
+    }
+
     try {
       const res = await fetch("/api/voice/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          text: trimmed,
+          text: speechText,
           allowed_amounts: collectToolAmounts(toolParts),
           fallback_item_count: cart?.lines.length ?? 0,
           fallback_total: cart?.bill.total ?? 0,
@@ -547,31 +572,136 @@ export function GenieClient({
     );
   }
 
-  function renderRichToolCards(part: ToolPartShape, key: string) {
+  function renderRichToolCards(
+    part: ToolPartShape,
+    key: string,
+    replyText: string,
+    isMsgStreaming: boolean,
+  ) {
     const name = getToolNameFromPart(part);
     if (!name || part.state !== "output-available") return null;
     const data = parseMcpOutput(part.output);
     if (!data || data.error) return null;
 
-    if (name === "search_restaurants") {
-      const rests = Array.isArray(data.restaurants)
-        ? (data.restaurants as {
-            id: string;
-            name: string;
-            matching_dishes: ApiDishSummary[];
-          }[])
-        : [];
-      const hidden = data.hidden as
-        | { by_allergen?: number; by_diet?: number }
-        | undefined;
-      const hiddenTotal = (hidden?.by_allergen ?? 0) + (hidden?.by_diet ?? 0);
+    if (name === "search_restaurants" || name === "get_menu") {
+      // Wait for Genie's text reply to finish streaming before revealing dish images,
+      // so text always loads first and cards match the exact sequence in the text.
+      if (isMsgStreaming) return null;
+      const hiddenTotal =
+        name === "search_restaurants"
+          ? ((data.hidden as { by_allergen?: number; by_diet?: number } | undefined)
+              ?.by_allergen ?? 0) +
+            ((data.hidden as { by_allergen?: number; by_diet?: number } | undefined)
+              ?.by_diet ?? 0)
+          : typeof data.hidden_count === "number"
+            ? data.hidden_count
+            : 0;
 
-      const cards: { restId: string; restName: string; dish: ApiDishSummary }[] = [];
-      for (const r of rests) {
-        for (const d of r.matching_dishes ?? []) {
-          if (cards.length < 3) {
-            cards.push({ restId: r.id, restName: r.name, dish: d });
+      const rawCandidates: { restName: string; dish: ApiDishSummary }[] = [];
+      if (name === "search_restaurants") {
+        const queryArg =
+          typeof (part.input as { query?: unknown } | undefined)?.query === "string"
+            ? (part.input as { query: string }).query.trim().toLowerCase()
+            : "";
+        const rests = Array.isArray(data.restaurants)
+          ? (data.restaurants as {
+              id: string;
+              name: string;
+              matching_dishes: ApiDishSummary[];
+            }[])
+          : [];
+        const allFromSearch: { restName: string; dish: ApiDishSummary }[] = [];
+        for (const r of rests) {
+          for (const d of r.matching_dishes ?? []) {
+            allFromSearch.push({ restName: r.name, dish: d });
           }
+        }
+        const directMatches = queryArg
+          ? allFromSearch.filter(({ dish }) =>
+              `${dish.name} ${dish.base_name}`.toLowerCase().includes(queryArg),
+            )
+          : [];
+        rawCandidates.push(
+          ...(directMatches.length > 0 ? directMatches : allFromSearch),
+        );
+      } else {
+        const restName =
+          typeof (data.restaurant as { name?: unknown } | undefined)?.name === "string"
+            ? (data.restaurant as { name: string }).name
+            : "Menu";
+        const dishes = Array.isArray(data.dishes)
+          ? (data.dishes as ApiDishSummary[])
+          : [];
+        for (const d of dishes) {
+          if (d.eligible !== false) {
+            rawCandidates.push({ restName, dish: d });
+          }
+        }
+      }
+
+      // Match card sequence to the exact order dishes appear in Genie's reply text
+      const lowerReply = replyText.toLowerCase();
+      const replyLines = lowerReply.split("\n");
+      const getMentionOrder = (item: { restName: string; dish: ApiDishSummary }): number => {
+        if (!lowerReply) return Number.MAX_SAFE_INTEGER;
+        const fullName = item.dish.name.toLowerCase();
+        const baseName = (item.dish.base_name || item.dish.name).toLowerCase();
+        const restLower = item.restName.toLowerCase();
+        const priceToken = `₹${item.dish.price}`;
+
+        // 1. Best match: same line contains dish + restaurant (or dish + exact price)
+        for (let i = 0; i < replyLines.length; i++) {
+          const line = replyLines[i]!;
+          const hasDish = line.includes(fullName) || line.includes(baseName);
+          if (hasDish && (line.includes(restLower) || line.includes(priceToken))) {
+            return i;
+          }
+        }
+        // 2. Fallback: exact dish name position
+        const fullIdx = lowerReply.indexOf(fullName);
+        if (fullIdx >= 0) return 1000 + fullIdx;
+        // 3. Fallback: base dish name position
+        const baseIdx = lowerReply.indexOf(baseName);
+        if (baseIdx >= 0) return 5000 + baseIdx;
+        // 4. Fallback: restaurant name position
+        const restIdx = lowerReply.indexOf(restLower);
+        if (restIdx >= 0) return 10000 + restIdx;
+        return Number.MAX_SAFE_INTEGER;
+      };
+
+      const mentioned = rawCandidates
+        .map((item, origIdx) => ({ item, order: getMentionOrder(item), origIdx }))
+        .filter((x) => x.order < Number.MAX_SAFE_INTEGER)
+        .sort((a, b) => a.order - b.order || a.origIdx - b.origIdx)
+        .map((x) => x.item);
+
+      const unmentioned = rawCandidates.filter(
+        (item) => getMentionOrder(item) === Number.MAX_SAFE_INTEGER,
+      );
+
+      // Show mentioned dishes FIRST in exact text sequence, then distinct extras up to 12
+      const cards: { restName: string; dish: ApiDishSummary }[] = [];
+      for (const item of mentioned) {
+        if (cards.length >= 12) break;
+        if (!cards.some((c) => c.dish.id === item.dish.id)) {
+          cards.push(item);
+        }
+      }
+      const seenBase = new Set<string>(
+        cards.map((c) => (c.dish.base_name || c.dish.name).toLowerCase()),
+      );
+      for (const item of unmentioned) {
+        if (cards.length >= 12) break;
+        const keyName = (item.dish.base_name || item.dish.name).toLowerCase();
+        if (!seenBase.has(keyName)) {
+          seenBase.add(keyName);
+          cards.push(item);
+        }
+      }
+      for (const item of unmentioned) {
+        if (cards.length >= 12) break;
+        if (!cards.some((c) => c.dish.id === item.dish.id)) {
+          cards.push(item);
         }
       }
 
@@ -584,52 +714,59 @@ export function GenieClient({
             </p>
           )}
           {cards.length > 0 && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {cards.map(({ restName, dish }) => (
-                <article
-                  key={dish.id}
-                  className="flex flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] transition-shadow hover:shadow-[var(--shadow-card)]"
-                  style={{ boxShadow: "var(--shadow-card)" }}
-                >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-[var(--surface-warm)]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={getDishImage(dish.base_name, dish.id)}
-                      alt={dish.name}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between gap-2.5 p-3">
-                    <div className="space-y-1">
-                      <div className="flex items-start gap-1.5">
-                        <span className="mt-0.5 shrink-0">
-                          <VegMark type={dish.veg_type} />
-                        </span>
-                        <p className="line-clamp-2 text-sm font-bold leading-snug text-[var(--ink)]">
-                          {dish.name}
+            <div className="space-y-1">
+              {cards.length > 3 && (
+                <p className="px-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
+                  {cards.length} matching options · slide to explore →
+                </p>
+              )}
+              <div className="no-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-smooth pb-1.5 pr-2">
+                {cards.map(({ restName, dish }) => (
+                  <article
+                    key={dish.id}
+                    className="flex w-[166px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] transition-shadow hover:shadow-[var(--shadow-card)]"
+                    style={{ boxShadow: "var(--shadow-card)" }}
+                  >
+                    <div className="aspect-[16/10] w-full overflow-hidden bg-[var(--surface-warm)]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getDishImage(dish.base_name, dish.id)}
+                        alt={dish.name}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col justify-between gap-2 p-2.5">
+                      <div className="space-y-0.5">
+                        <div className="flex items-start gap-1">
+                          <span className="mt-0.5 shrink-0 scale-90">
+                            <VegMark type={dish.veg_type} />
+                          </span>
+                          <p className="line-clamp-2 text-xs font-bold leading-tight text-[var(--ink)]">
+                            {dish.name}
+                          </p>
+                        </div>
+                        <p className="truncate text-[11px] text-[var(--ink-muted)]">
+                          {restName} · {formatMinutes(dish.eta_minutes)}
                         </p>
                       </div>
-                      <p className="truncate text-xs text-[var(--ink-muted)]">
-                        {restName} · {formatMinutes(dish.eta_minutes)}
-                      </p>
+                      <div className="flex items-center justify-between border-t border-[var(--line)] pt-1.5">
+                        <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink)]">
+                          {formatRupees(dish.price)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await addDish(dish.id, 1, false);
+                          }}
+                          className="rounded-md bg-[var(--brand-tint)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand-cta)] transition-colors hover:bg-[var(--brand-cta)] hover:text-white"
+                        >
+                          + Add
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between border-t border-[var(--line)] pt-2">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
-                        {formatRupees(dish.price)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await addDish(dish.id, 1, false);
-                        }}
-                        className="rounded-lg bg-[var(--brand-tint)] px-3 py-1 text-xs font-bold text-[var(--brand-cta)] transition-colors hover:bg-[var(--brand-cta)] hover:text-white"
-                      >
-                        + Add
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -897,7 +1034,14 @@ export function GenieClient({
                 )}
 
                 {toolParts.map((tp, idx) => {
-                  const card = renderRichToolCards(tp, `${msg.id}-card-${idx}`);
+                  const isLastStreaming =
+                    isStreaming && msg.id === messages[messages.length - 1]?.id;
+                  const card = renderRichToolCards(
+                    tp,
+                    `${msg.id}-card-${idx}`,
+                    text,
+                    isLastStreaming,
+                  );
                   return card ? (
                     <div key={`${msg.id}-wrap-${idx}`} className="pl-10">
                       {card}

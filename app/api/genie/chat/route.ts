@@ -27,7 +27,6 @@ import { buildSystemPrompt } from "@/agent/prompt";
 import { suggestionContext } from "@/domain/suggestions";
 import { getDb } from "@/db/client";
 import { jsonError } from "@/lib/api-error";
-import { getAuth } from "@/lib/auth";
 import { isSameOrigin, requireSessionCaller } from "@/lib/caller";
 import { getConfig } from "@/lib/config";
 import { createGroupOrderFromCart } from "@/services/groups";
@@ -157,9 +156,13 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const [usualsLine, weather] = await Promise.all([
+  const [usualsLine, weather, sessionToken] = await Promise.all([
     getCustomerUsualsSummary(db, auth.caller.userId),
     getCityWeather(profile.city),
+    createToken(db, auth.caller.userId, {
+      kind: "session",
+      label: "genie-chat",
+    }),
   ]);
   const weatherCtx = suggestionContext(new Date(), weather);
   const systemPrompt = buildSystemPrompt({
@@ -179,12 +182,6 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  // Mint short-lived 15-minute session token so Genie acts as a normal MCP client
-  const sessionToken = await createToken(db, auth.caller.userId, {
-    kind: "session",
-    label: "genie-chat",
-  });
-
   const mcpUrl = resolveMcpUrl(request, cfg.APP_URL);
   let mcpClient: Awaited<ReturnType<typeof createMCPClient>> | null = null;
 
@@ -200,8 +197,7 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
 
-    const sessionInfo = await getAuth().api.getSession({ headers: request.headers });
-    const hostName = sessionInfo?.user?.name ?? "Host";
+    const hostName = auth.caller.userName ?? "Host";
     const reqOrigin = (() => {
       try {
         return new URL(request.url).origin;
@@ -264,6 +260,7 @@ export async function POST(request: Request): Promise<Response> {
           tools,
           stopWhen: stepCountIs(8),
           maxRetries: 0,
+          abortSignal: AbortSignal.timeout(25_000),
           onError: ({ error }) => {
             streamError = error;
           },

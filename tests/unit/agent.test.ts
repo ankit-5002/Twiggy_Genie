@@ -145,5 +145,41 @@ describe("agent model factory, prompt, and approval gate", () => {
     // Negated cancel text is refused
     expect(isExplicitCancelConfirmation("don't cancel my order")).toBe(false);
     expect(isExplicitCancelConfirmation("yes cancel my order")).toBe(true);
+
+    // One-time cancel confirmation flow: turn 1 asks once, turn 2 "yes"/"haan" cancels immediately
+    const firstCancelTurn = [
+      { role: "user", parts: [{ type: "text", text: "cancel my order" }] },
+    ];
+    expect(
+      canExecuteOrderTool({
+        toolName: "cancel_order",
+        messages: firstCancelTurn,
+        latestUserText: "cancel my order",
+      }).allowed,
+    ).toBe(false);
+
+    const afterCancelQuestionYes = [
+      { role: "user", parts: [{ type: "text", text: "cancel my order" }] },
+      {
+        role: "assistant",
+        parts: [{ type: "text", text: "Are you sure you want to cancel order #T-1042?" }],
+      },
+      { role: "user", parts: [{ type: "text", text: "yes" }] },
+    ];
+    expect(
+      canExecuteOrderTool({
+        toolName: "cancel_order",
+        messages: afterCancelQuestionYes,
+        latestUserText: "yes",
+      }).allowed,
+    ).toBe(true);
+
+    expect(
+      canExecuteOrderTool({
+        toolName: "cancel_order",
+        messages: afterCancelQuestionYes,
+        latestUserText: "no wait",
+      }).allowed,
+    ).toBe(false);
   });
 });

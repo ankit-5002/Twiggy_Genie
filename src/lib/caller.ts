@@ -7,6 +7,7 @@ import { verifyToken } from "@/services/tokens";
 
 export interface SessionCaller {
   userId: string;
+  userName?: string;
   authType: "session";
 }
 
@@ -24,7 +25,11 @@ export async function getCallerFromSession(
   if (!userId) {
     return null;
   }
-  return { userId, authType: "session" };
+  return {
+    userId,
+    userName: session?.user?.name,
+    authType: "session",
+  };
 }
 
 export function extractBearerToken(request: Request): string | null {

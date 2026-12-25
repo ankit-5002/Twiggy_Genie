@@ -4,6 +4,7 @@ import { suggestionContext } from "@/domain/suggestions";
 import {
   buildFallbackSpeechSummary,
   extractRupeeAmounts,
+  formatTextForSpeech,
   normalizeAudioMime,
   verifySpeechAmounts,
 } from "@/domain/voice";
@@ -94,5 +95,11 @@ describe("Phase 9 domain helpers (Hinglish, suggestions, voice safety)", () => {
       mimeType: "audio/webm",
       filename: "voice.webm",
     });
+  });
+
+  it("separates restaurant trailing numbers from rupee prices for clear TTS reading", () => {
+    const out = formatTextForSpeech("Masala Dosa (Large) from Sweet Corner 85 (₹272)");
+    expect(out).toBe("Masala Dosa (Large) from Sweet Corner 85, for 272 rupees.");
+    expect(formatTextForSpeech("Final bill is ₹343.")).toBe("Final bill is 343 rupees.");
   });
 });
