@@ -13,7 +13,11 @@ import { useCart } from "./CartContext";
 import { CartPanel } from "./Cards";
 import { EmptyState, Modal, SkeletonCard } from "./primitives";
 import type { ApiHiddenCounts, ApiRestaurantCard } from "./types";
-import { CRAVING_TILES, getCuisineImage } from "@/lib/food-images";
+import {
+  CRAVING_TILES,
+  assignUniqueRestaurantImages,
+  getDishImage,
+} from "@/lib/food-images";
 import {
   formatMinutes,
   formatRupees,
@@ -211,6 +215,26 @@ export function HomeClient({
       .slice(0, 2);
   }, [restaurants]);
 
+  // Guarantee zero duplicate photos across craving tiles, curated spots, and every restaurant card
+  const { curatedImages, gridImages } = useMemo(() => {
+    const used = new Set<string>(CRAVING_TILES.map((t) => t.image));
+    const cMap = new Map<string, string>();
+    for (const rest of curated) {
+      const dishName = rest.matching_dishes[0]?.name ?? rest.cuisine;
+      const dishImg = getDishImage(dishName, rest.id);
+      if (!used.has(dishImg)) {
+        cMap.set(rest.id, dishImg);
+        used.add(dishImg);
+      } else {
+        const fallback = assignUniqueRestaurantImages([rest], used).get(rest.id)!;
+        cMap.set(rest.id, fallback);
+        used.add(fallback);
+      }
+    }
+    const gMap = assignUniqueRestaurantImages(restaurants, used);
+    return { curatedImages: cMap, gridImages: gMap };
+  }, [curated, restaurants]);
+
   async function handleQuickAdd(dishId: string, restaurantName: string) {
     const res = await addDish(dishId, 1, false);
     if (res.mismatch) {
@@ -324,7 +348,7 @@ export function HomeClient({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={getCuisineImage(rest.cuisine)}
+                        src={curatedImages.get(rest.id) ?? getDishImage(topDish.name, rest.id)}
                         alt={rest.name}
                         className="h-full w-full object-cover transition-transform duration-200 hover:scale-105"
                       />
@@ -556,7 +580,7 @@ export function HomeClient({
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={getCuisineImage(r.cuisine)}
+                          src={gridImages.get(r.id) ?? getDishImage(r.name, r.id)}
                           alt={r.name}
                           className={cn(
                             "h-full w-full object-cover transition-transform duration-200 hover:scale-105",
