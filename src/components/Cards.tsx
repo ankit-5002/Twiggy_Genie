@@ -2,13 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
-import { Lock, Star, Clock, AlertTriangle } from "lucide-react";
+import { Lock, Star, Timer, AlertTriangle } from "lucide-react";
 import type { ApiCartResponse, ApiDishSummary, ApiRestaurantCard } from "./types";
-import { formatMinutes, formatRupees, getPriceBandText } from "@/lib/format";
+import { formatMinutes, formatRupees } from "@/lib/format";
 import { getCuisineImage, getDishImage } from "@/lib/food-images";
 import {
   BillSummary,
   EmptyState,
+  PriceCoin,
   QuantityStepper,
   SpiceDots,
   VegMark,
@@ -59,10 +60,10 @@ export function RestaurantCard({
             {restaurant.rating.toFixed(1)}
           </span>
           <span aria-hidden="true">·</span>
-          <span>{getPriceBandText(restaurant.price_band)}</span>
+          <PriceCoin band={restaurant.price_band} size="xs" />
           <span aria-hidden="true">·</span>
           <span className="inline-flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5" />
+            <Timer className="h-3.5 w-3.5 shrink-0" />
             {formatMinutes(restaurant.eta_minutes)}
           </span>
         </div>
@@ -120,7 +121,8 @@ export function DishRow({
             {formatRupees(dish.price)}
           </span>
           <SpiceDots level={dish.spice_level} />
-          <span className="text-xs text-[var(--ink-muted)]">
+          <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
+            <Timer className="h-3.5 w-3.5 shrink-0" />
             {formatMinutes(dish.eta_minutes)}
           </span>
         </div>
@@ -231,7 +233,8 @@ export function CartPanel({
           >
             {cart.restaurant.name}
           </Link>
-          <span className="shrink-0 text-xs text-[var(--ink-muted)]">
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-[var(--ink-muted)]">
+            <Timer className="h-3.5 w-3.5 shrink-0" />
             {formatMinutes(cart.eta_minutes)}
           </span>
         </div>

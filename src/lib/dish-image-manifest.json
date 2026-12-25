@@ -1,0 +1,235 @@
+{
+  "aloo-paratha": [
+    "/images/food/dishes/aloo-paratha-1.jpg",
+    "/images/food/dishes/aloo-paratha-2.jpg"
+  ],
+  "bhel-puri": [
+    "/images/food/dishes/bhel-puri-1.jpg",
+    "/images/food/dishes/bhel-puri-2.jpg",
+    "/images/food/dishes/bhel-puri-3.jpg"
+  ],
+  "butter-chicken": [
+    "/images/food/dishes/butter-chicken-1.jpg",
+    "/images/food/dishes/butter-chicken-2.jpg"
+  ],
+  "chettinad-chicken": [
+    "/images/food/dishes/chettinad-chicken-1.jpg",
+    "/images/food/dishes/chettinad-chicken-2.jpg",
+    "/images/food/dishes/chettinad-chicken-3.jpg"
+  ],
+  "chicken-kathi-roll": [
+    "/images/food/dishes/chicken-kathi-roll-1.jpg",
+    "/images/food/dishes/chicken-kathi-roll-2.jpg",
+    "/images/food/dishes/chicken-kathi-roll-3.jpg",
+    "/images/food/dishes/chicken-kathi-roll-4.jpg"
+  ],
+  "chilli-paneer": [
+    "/images/food/dishes/chilli-paneer-1.jpg",
+    "/images/food/dishes/chilli-paneer-2.jpg",
+    "/images/food/dishes/chilli-paneer-3.jpg"
+  ],
+  "chocolate-brownie": [
+    "/images/food/dishes/chocolate-brownie-1.jpg",
+    "/images/food/dishes/chocolate-brownie-2.jpg",
+    "/images/food/dishes/chocolate-brownie-3.jpg",
+    "/images/food/dishes/chocolate-brownie-4.jpg"
+  ],
+  "chole-bhature": [
+    "/images/food/dishes/chole-bhature-1.jpg",
+    "/images/food/dishes/chole-bhature-2.jpg",
+    "/images/food/dishes/chole-bhature-3.jpg"
+  ],
+  "crab-masala": [
+    "/images/food/dishes/crab-masala-1.jpg",
+    "/images/food/dishes/crab-masala-2.jpg",
+    "/images/food/dishes/crab-masala-3.jpg",
+    "/images/food/dishes/crab-masala-4.jpg"
+  ],
+  "dabeli": [
+    "/images/food/dishes/dabeli-1.jpg",
+    "/images/food/dishes/dabeli-2.jpg",
+    "/images/food/dishes/dabeli-3.jpg"
+  ],
+  "dal-makhani": [
+    "/images/food/dishes/dal-makhani-1.jpg",
+    "/images/food/dishes/dal-makhani-2.jpg",
+    "/images/food/dishes/dal-makhani-3.jpg"
+  ],
+  "egg-biryani": [
+    "/images/food/dishes/egg-biryani-1.jpg",
+    "/images/food/dishes/egg-biryani-2.jpg",
+    "/images/food/dishes/egg-biryani-3.jpg"
+  ],
+  "egg-fried-rice": [
+    "/images/food/dishes/egg-fried-rice-1.jpg",
+    "/images/food/dishes/egg-fried-rice-2.jpg",
+    "/images/food/dishes/egg-fried-rice-3.jpg"
+  ],
+  "fish-fry": [
+    "/images/food/dishes/fish-fry-1.jpg",
+    "/images/food/dishes/fish-fry-2.jpg",
+    "/images/food/dishes/fish-fry-3.jpg",
+    "/images/food/dishes/fish-fry-4.jpg"
+  ],
+  "fruit-custard": [
+    "/images/food/dishes/fruit-custard-1.jpg",
+    "/images/food/dishes/fruit-custard-2.jpg",
+    "/images/food/dishes/fruit-custard-3.jpg"
+  ],
+  "grilled-chicken-bowl": [
+    "/images/food/dishes/grilled-chicken-bowl-1.jpg",
+    "/images/food/dishes/grilled-chicken-bowl-2.jpg",
+    "/images/food/dishes/grilled-chicken-bowl-3.jpg",
+    "/images/food/dishes/grilled-chicken-bowl-4.jpg"
+  ],
+  "gulab-jamun": [
+    "/images/food/dishes/gulab-jamun-1.jpg",
+    "/images/food/dishes/gulab-jamun-2.jpg",
+    "/images/food/dishes/gulab-jamun-3.jpg"
+  ],
+  "hyderabadi-chicken-biryani": [
+    "/images/food/dishes/hyderabadi-chicken-biryani-1.jpg",
+    "/images/food/dishes/hyderabadi-chicken-biryani-2.jpg",
+    "/images/food/dishes/hyderabadi-chicken-biryani-3.jpg"
+  ],
+  "idli-sambar": [
+    "/images/food/dishes/idli-sambar-1.jpg",
+    "/images/food/dishes/idli-sambar-2.jpg"
+  ],
+  "jeera-rice": [
+    "/images/food/dishes/jeera-rice-1.jpg",
+    "/images/food/dishes/jeera-rice-2.jpg",
+    "/images/food/dishes/jeera-rice-3.jpg"
+  ],
+  "kadai-paneer": [
+    "/images/food/dishes/kadai-paneer-1.jpg",
+    "/images/food/dishes/kadai-paneer-2.jpg"
+  ],
+  "kung-pao-chicken": [
+    "/images/food/dishes/kung-pao-chicken-1.jpg",
+    "/images/food/dishes/kung-pao-chicken-2.jpg",
+    "/images/food/dishes/kung-pao-chicken-3.jpg"
+  ],
+  "lemon-rice": [
+    "/images/food/dishes/lemon-rice-1.jpg",
+    "/images/food/dishes/lemon-rice-2.jpg",
+    "/images/food/dishes/lemon-rice-3.jpg"
+  ],
+  "masala-dosa": [
+    "/images/food/dishes/masala-dosa-1.jpg",
+    "/images/food/dishes/masala-dosa-2.jpg",
+    "/images/food/dishes/masala-dosa-3.jpg"
+  ],
+  "medu-vada": [
+    "/images/food/dishes/medu-vada-1.jpg",
+    "/images/food/dishes/medu-vada-2.jpg",
+    "/images/food/dishes/medu-vada-3.jpg"
+  ],
+  "millet-khichdi": [
+    "/images/food/dishes/millet-khichdi-1.jpg",
+    "/images/food/dishes/millet-khichdi-2.jpg",
+    "/images/food/dishes/millet-khichdi-3.jpg"
+  ],
+  "mutton-biryani": [
+    "/images/food/dishes/mutton-biryani-1.jpg",
+    "/images/food/dishes/mutton-biryani-2.jpg",
+    "/images/food/dishes/mutton-biryani-3.jpg"
+  ],
+  "mysore-masala-dosa": [
+    "/images/food/dishes/mysore-masala-dosa-1.jpg",
+    "/images/food/dishes/mysore-masala-dosa-2.jpg",
+    "/images/food/dishes/mysore-masala-dosa-3.jpg",
+    "/images/food/dishes/mysore-masala-dosa-4.jpg"
+  ],
+  "paneer-biryani": [
+    "/images/food/dishes/paneer-biryani-1.jpg",
+    "/images/food/dishes/paneer-biryani-2.jpg",
+    "/images/food/dishes/paneer-biryani-3.jpg"
+  ],
+  "paneer-butter-masala": [
+    "/images/food/dishes/paneer-butter-masala-1.jpg",
+    "/images/food/dishes/paneer-butter-masala-2.jpg"
+  ],
+  "paneer-tikka-salad": [
+    "/images/food/dishes/paneer-tikka-salad-1.jpg",
+    "/images/food/dishes/paneer-tikka-salad-2.jpg",
+    "/images/food/dishes/paneer-tikka-salad-3.jpg"
+  ],
+  "pani-puri": [
+    "/images/food/dishes/pani-puri-1.jpg",
+    "/images/food/dishes/pani-puri-2.jpg",
+    "/images/food/dishes/pani-puri-3.jpg"
+  ],
+  "pav-bhaji": [
+    "/images/food/dishes/pav-bhaji-1.jpg",
+    "/images/food/dishes/pav-bhaji-2.jpg",
+    "/images/food/dishes/pav-bhaji-3.jpg"
+  ],
+  "peanut-chikki": [
+    "/images/food/dishes/peanut-chikki-1.jpg",
+    "/images/food/dishes/peanut-chikki-2.jpg",
+    "/images/food/dishes/peanut-chikki-3.jpg"
+  ],
+  "prawn-curry": [
+    "/images/food/dishes/prawn-curry-1.jpg",
+    "/images/food/dishes/prawn-curry-2.jpg",
+    "/images/food/dishes/prawn-curry-3.jpg"
+  ],
+  "quinoa-salad": [
+    "/images/food/dishes/quinoa-salad-1.jpg",
+    "/images/food/dishes/quinoa-salad-2.jpg",
+    "/images/food/dishes/quinoa-salad-3.jpg",
+    "/images/food/dishes/quinoa-salad-4.jpg"
+  ],
+  "rasmalai": [
+    "/images/food/dishes/rasmalai-1.jpg",
+    "/images/food/dishes/rasmalai-2.jpg",
+    "/images/food/dishes/rasmalai-3.jpg",
+    "/images/food/dishes/rasmalai-4.jpg"
+  ],
+  "rava-upma": [
+    "/images/food/dishes/rava-upma-1.jpg",
+    "/images/food/dishes/rava-upma-2.jpg",
+    "/images/food/dishes/rava-upma-3.jpg"
+  ],
+  "rogan-josh": [
+    "/images/food/dishes/rogan-josh-1.jpg",
+    "/images/food/dishes/rogan-josh-2.jpg"
+  ],
+  "schezwan-fried-rice": [
+    "/images/food/dishes/schezwan-fried-rice-1.jpg",
+    "/images/food/dishes/schezwan-fried-rice-2.jpg",
+    "/images/food/dishes/schezwan-fried-rice-3.jpg"
+  ],
+  "sprouts-chaat": [
+    "/images/food/dishes/sprouts-chaat-1.jpg",
+    "/images/food/dishes/sprouts-chaat-2.jpg",
+    "/images/food/dishes/sprouts-chaat-3.jpg"
+  ],
+  "vada-pav": [
+    "/images/food/dishes/vada-pav-1.jpg",
+    "/images/food/dishes/vada-pav-2.jpg",
+    "/images/food/dishes/vada-pav-3.jpg"
+  ],
+  "veg-dum-biryani": [
+    "/images/food/dishes/veg-dum-biryani-1.jpg",
+    "/images/food/dishes/veg-dum-biryani-2.jpg",
+    "/images/food/dishes/veg-dum-biryani-3.jpg"
+  ],
+  "veg-hakka-noodles": [
+    "/images/food/dishes/veg-hakka-noodles-1.jpg",
+    "/images/food/dishes/veg-hakka-noodles-2.jpg",
+    "/images/food/dishes/veg-hakka-noodles-3.jpg"
+  ],
+  "veg-manchurian": [
+    "/images/food/dishes/veg-manchurian-1.jpg",
+    "/images/food/dishes/veg-manchurian-2.jpg",
+    "/images/food/dishes/veg-manchurian-3.jpg"
+  ],
+  "veg-thali-coastal": [
+    "/images/food/dishes/veg-thali-coastal-1.jpg",
+    "/images/food/dishes/veg-thali-coastal-2.jpg",
+    "/images/food/dishes/veg-thali-coastal-3.jpg",
+    "/images/food/dishes/veg-thali-coastal-4.jpg"
+  ]
+}

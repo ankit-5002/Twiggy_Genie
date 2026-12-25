@@ -813,3 +813,112 @@ export async function checkoutGroupToCart(
     };
   });
 }
+
+export async function updateGroupMemberPreferences(
+  db: AppDb,
+  token: string,
+  viewer: GroupViewer,
+  input: {
+    diet: string;
+    allergens: readonly string[];
+  },
+): Promise<{
+  ok: true;
+  version: number;
+  diet: Diet;
+  allergens: string[];
+  conflicting_items: string[];
+}> {
+  const group = await resolveGroupByToken(db, token);
+  if (
+    isGroupExpired(group) ||
+    group.status === "closed" ||
+    group.status === "ordered"
+  ) {
+    throw new ServiceError(
+      "GROUP_EXPIRED",
+      410,
+      "This group order is no longer open.",
+    );
+  }
+  if (group.status === "locked") {
+    throw new ServiceError(
+      "GROUP_LOCKED",
+      409,
+      "The host has locked this order.",
+    );
+  }
+
+  const member = await resolveActorMember(db, group.id, viewer);
+  if (!member) {
+    throw new ServiceError(
+      "UNAUTHORIZED",
+      401,
+      "Join the group with your name first.",
+    );
+  }
+
+  const diet = normalizeDiet(input.diet);
+  if (!diet) {
+    throw new ServiceError(
+      "VALIDATION_ERROR",
+      400,
+      "Invalid diet choice. Pick veg, jain, eggetarian, or nonveg.",
+    );
+  }
+  const normalized = normalizeAllergenList(input.allergens);
+  const now = new Date();
+
+  const nextVersion = await db.transaction(async (tx) => {
+    await tx
+      .update(groupMembers)
+      .set({
+        diet,
+        allergens: normalized.allergens,
+      })
+      .where(
+        and(eq(groupMembers.id, member.id), eq(groupMembers.groupId, group.id)),
+      );
+
+    const [updated] = await tx
+      .update(groupOrders)
+      .set({ version: sql`${groupOrders.version} + 1`, updatedAt: now })
+      .where(eq(groupOrders.id, group.id))
+      .returning({ version: groupOrders.version });
+
+    return updated?.version ?? group.version + 1;
+  });
+
+  // Check whether any existing picked item now conflicts with the tighter rule
+  const existing = await db
+    .select({ dish: dishes })
+    .from(groupItems)
+    .innerJoin(dishes, eq(groupItems.dishId, dishes.id))
+    .where(
+      and(eq(groupItems.groupId, group.id), eq(groupItems.memberId, member.id)),
+    );
+
+  const conflicting: string[] = [];
+  for (const { dish } of existing) {
+    const check = checkDish(
+      {
+        name: dish.name,
+        vegType: dish.vegType as VegType,
+        jainFriendly: dish.jainFriendly,
+        allergens: dish.allergens,
+      },
+      { diet, allergens: normalized.allergens, avoidTerms: [] },
+    );
+    if (!check.ok) {
+      conflicting.push(dish.name);
+    }
+  }
+
+  return {
+    ok: true,
+    version: nextVersion,
+    diet,
+    allergens: normalized.allergens,
+    conflicting_items: conflicting,
+  };
+}

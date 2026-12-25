@@ -13,6 +13,7 @@ import {
   Search,
   ShoppingBag,
   Sparkles,
+  Timer,
   User,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
@@ -216,7 +217,10 @@ function ShellInner({
             {activeOrder.minutes_remaining > 0 && (
               <>
                 <span>·</span>
-                <span>{formatMinutes(activeOrder.minutes_remaining)}</span>
+                <span className="inline-flex items-center gap-1">
+                  <Timer className="h-3.5 w-3.5 shrink-0" />
+                  <span>{formatMinutes(activeOrder.minutes_remaining)}</span>
+                </span>
               </>
             )}
           </Link>
@@ -272,7 +276,10 @@ function ShellInner({
             <span>{formatOrderStatus(activeOrder.status)}</span>
           </span>
           {activeOrder.minutes_remaining > 0 && (
-            <span>{formatMinutes(activeOrder.minutes_remaining)}</span>
+            <span className="inline-flex items-center gap-1">
+              <Timer className="h-3.5 w-3.5 shrink-0" />
+              <span>{formatMinutes(activeOrder.minutes_remaining)}</span>
+            </span>
           )}
         </Link>
       )}

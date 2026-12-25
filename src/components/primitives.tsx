@@ -47,8 +47,25 @@ export function VegMark({ type, className }: { type: VegType; className?: string
 }
 
 /* -------------------------------------------------------------------------- */
-/* SpiceDots                                                                  */
+/* SpiceDots (red chilli icons for 1–5, Mild for 0)                           */
 /* -------------------------------------------------------------------------- */
+
+function ChilliIcon({ active }: { active: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={cn(
+        "h-3.5 w-3.5 shrink-0 transition-colors",
+        active ? "text-red-600" : "text-stone-300",
+      )}
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M16.6 2.8a1 1 0 0 1 1.2-.2c1.1.6 1.8 1.6 2 2.8.1.5-.3 1-.8 1a1 1 0 0 1-1-.8c-.1-.5-.4-.9-.9-1.2a2.6 2.6 0 0 0-1.1 1.4l-.2.5c-.6-.2-1.2-.3-1.8-.2l.2-.7c.4-1.2 1.2-2.1 2.4-2.6Z" />
+      <path d="M15.4 6.6c2.5.4 4.1 2.7 3.4 5.8-.9 4.2-4.2 8.2-9.5 9.6-1.9.5-3.8.6-5.2-.1-.9-.4-1.3-1.4-.9-2.2.3-.7 1.1-1 1.9-.9 2 .2 4.3-.7 6.1-2.6 1.4-1.5 2.1-3.3 2.1-5.1-.1-2.2.8-4.7 2.1-4.5Z" />
+    </svg>
+  );
+}
 
 export function SpiceDots({ level }: { level: number }) {
   const clamped = Math.min(5, Math.max(0, Math.round(level)));
@@ -69,15 +86,93 @@ export function SpiceDots({ level }: { level: number }) {
       aria-label={`Spice ${clamped} of 5`}
     >
       {Array.from({ length: 5 }).map((_, idx) => (
-        <span
-          key={idx}
-          className="h-1.5 w-1.5 rounded-full"
-          style={{
-            backgroundColor:
-              idx < clamped ? "var(--brand)" : "var(--line)",
-          }}
-        />
+        <ChilliIcon key={idx} active={idx < clamped} />
       ))}
+    </span>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* PriceCoin (Bronze = Budget, Silver = Moderate, Gold = Premium)             */
+/* -------------------------------------------------------------------------- */
+
+const PRICE_BAND_META: Readonly<
+  Record<
+    number,
+    { label: string; coinClass: string; innerClass: string; dotClass: string }
+  >
+> = {
+  1: {
+    label: "Budget",
+    coinClass:
+      "bg-gradient-to-br from-orange-400 via-amber-700 to-amber-900 border-amber-950/30",
+    innerClass: "border-orange-200/50",
+    dotClass: "bg-orange-100/90",
+  },
+  2: {
+    label: "Moderate",
+    coinClass:
+      "bg-gradient-to-br from-slate-100 via-slate-300 to-slate-500 border-slate-600/30",
+    innerClass: "border-white/70",
+    dotClass: "bg-slate-600/75",
+  },
+  3: {
+    label: "Premium",
+    coinClass:
+      "bg-gradient-to-br from-yellow-200 via-amber-400 to-yellow-700 border-amber-800/35",
+    innerClass: "border-yellow-100/80",
+    dotClass: "bg-amber-900/75",
+  },
+};
+
+export function PriceCoin({
+  band,
+  showLabel = true,
+  labelOverride,
+  size = "sm",
+}: {
+  band: number;
+  showLabel?: boolean;
+  labelOverride?: string;
+  size?: "xs" | "sm";
+}) {
+  const clamped = band <= 1 ? 1 : band >= 3 ? 3 : 2;
+  const meta = PRICE_BAND_META[clamped]!;
+  const label = labelOverride ?? meta.label;
+
+  return (
+    <span
+      className="inline-flex items-center gap-1.5"
+      title={label}
+      aria-label={`Price tier: ${label}`}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "inline-flex shrink-0 items-center justify-center rounded-full border shadow-sm",
+          size === "xs" ? "h-3.5 w-3.5" : "h-4 w-4",
+          meta.coinClass,
+        )}
+      >
+        <span
+          className={cn(
+            "flex items-center justify-center rounded-full border",
+            size === "xs" ? "h-2.5 w-2.5" : "h-3 w-3",
+            meta.innerClass,
+          )}
+        >
+          <span
+            className={cn(
+              "rounded-full",
+              size === "xs" ? "h-1 w-1" : "h-1 w-1",
+              meta.dotClass,
+            )}
+          />
+        </span>
+      </span>
+      {showLabel && (
+        <span className="font-medium text-[var(--ink-muted)]">{label}</span>
+      )}
     </span>
   );
 }

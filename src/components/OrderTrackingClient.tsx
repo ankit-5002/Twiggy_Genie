@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Timer } from "lucide-react";
 import { useCart } from "./CartContext";
 import { BillSummary, Modal, StatusTimeline } from "./primitives";
 import { useToast } from "./ToastProvider";
@@ -155,8 +155,9 @@ export function OrderTrackingClient({
                 Delivered at {formatTime(deliveredEvent.at)}
               </p>
             ) : order.status !== "CANCELLED" && order.minutes_remaining > 0 ? (
-              <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                Arriving in about {formatMinutes(order.minutes_remaining)}
+              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)]">
+                <Timer className="h-4 w-4 shrink-0" />
+                <span>Arriving in about {formatMinutes(order.minutes_remaining)}</span>
               </p>
             ) : null}
           </div>

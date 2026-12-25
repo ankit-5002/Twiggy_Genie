@@ -2,29 +2,39 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, SlidersHorizontal, Star } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Timer } from "lucide-react";
+import {
+  FilterModal,
+  type FilterSortMode,
+  type FilterState,
+  type VegFilterMode,
+} from "./FilterModal";
+import { RestaurantFilterBar } from "./RestaurantFilterBar";
+import { PriceCoin } from "./primitives";
 import type { ApiHiddenCounts, ApiRestaurantCard } from "./types";
 import { assignUniqueRestaurantImages, type CravingTile } from "@/lib/food-images";
-import { formatMinutes, getPriceBandText } from "@/lib/format";
+import { formatMinutes } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-type SortMode = "relevance" | "rating" | "eta" | "price_asc";
 
 export function CravingClient({
   craving,
   city,
+  profileDiet,
   restaurants,
   hidden,
 }: {
   craving: CravingTile;
   city: string;
+  profileDiet: string;
   restaurants: ApiRestaurantCard[];
   hidden: ApiHiddenCounts;
 }) {
-  const [sortBy, setSortBy] = useState<SortMode>("relevance");
-  const [minRating4, setMinRating4] = useState(false);
-  const [fastOnly, setFastOnly] = useState(false);
-  const [maxBand, setMaxBand] = useState<number | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<FilterSortMode>("relevance");
+  const [vegMode, setVegMode] = useState<VegFilterMode>("all");
+  const [maxEta, setMaxEta] = useState<number | null>(null);
+  const [minRating, setMinRating] = useState<number | null>(null);
+  const [budgetBand, setBudgetBand] = useState<number | null>(null);
   const [showClosed, setShowClosed] = useState(false);
 
   const hasClosed = useMemo(
@@ -35,9 +45,21 @@ export function CravingClient({
   const filtered = useMemo(() => {
     const list = restaurants.filter((r) => {
       if (!showClosed && !r.is_open) return false;
-      if (minRating4 && r.rating < 4) return false;
-      if (fastOnly && r.eta_minutes > 30) return false;
-      if (maxBand !== null && r.price_band > maxBand) return false;
+      if (minRating !== null && r.rating < minRating) return false;
+      if (maxEta !== null && r.eta_minutes > maxEta) return false;
+      if (budgetBand !== null && r.price_band !== budgetBand) return false;
+      if (vegMode === "veg") {
+        if (
+          r.matching_dishes.length === 0 ||
+          !r.matching_dishes.every((d) => d.veg_type === "veg")
+        ) {
+          return false;
+        }
+      } else if (vegMode === "nonveg") {
+        if (!r.matching_dishes.some((d) => d.veg_type === "nonveg")) {
+          return false;
+        }
+      }
       return true;
     });
 
@@ -45,20 +67,45 @@ export function CravingClient({
     if (sortBy === "rating") sorted.sort((a, b) => b.rating - a.rating);
     else if (sortBy === "eta") sorted.sort((a, b) => a.eta_minutes - b.eta_minutes);
     else if (sortBy === "price_asc") sorted.sort((a, b) => a.price_band - b.price_band);
+    else if (sortBy === "price_desc") sorted.sort((a, b) => b.price_band - a.price_band);
     return sorted;
-  }, [restaurants, showClosed, minRating4, fastOnly, maxBand, sortBy]);
+  }, [restaurants, showClosed, minRating, maxEta, budgetBand, vegMode, sortBy]);
 
   const cardImages = useMemo(
     () => assignUniqueRestaurantImages(filtered),
     [filtered],
   );
 
-  const hasAnyFilter =
-    minRating4 || fastOnly || maxBand !== null || showClosed || sortBy !== "relevance";
+  const activeFilterCount =
+    (minRating !== null ? 1 : 0) +
+    (maxEta !== null ? 1 : 0) +
+    (budgetBand !== null ? 1 : 0) +
+    (vegMode !== "all" ? 1 : 0) +
+    (showClosed ? 1 : 0);
+
   const hiddenSafety = hidden.by_allergen + hidden.by_diet;
 
+  const currentFilterState: FilterState = {
+    sortBy,
+    vegMode,
+    maxEta,
+    minRating,
+    budgetBand,
+    cuisines: [craving.cuisine],
+    showClosed,
+  };
+
+  function clearAll() {
+    setSortBy("relevance");
+    setVegMode("all");
+    setMaxEta(null);
+    setMinRating(null);
+    setBudgetBand(null);
+    setShowClosed(false);
+  }
+
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-8 pb-10">
       {/* Back link */}
       <div>
         <Link
@@ -70,7 +117,7 @@ export function CravingClient({
         </Link>
       </div>
 
-      {/* Title + Tagline (matching reference layout) */}
+      {/* Title + Tagline */}
       <header className="space-y-2">
         <h1 className="text-4xl font-bold tracking-tight text-[var(--ink)]">
           {craving.label}
@@ -80,131 +127,46 @@ export function CravingClient({
         </p>
       </header>
 
-      {/* Rounded Filter Pills Bar */}
-      <div className="no-scrollbar flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            setSortBy("relevance");
-            setMinRating4(false);
-            setFastOnly(false);
-            setMaxBand(null);
-            setShowClosed(false);
-          }}
-          className={cn(
-            "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
-            hasAnyFilter
-              ? "border-[var(--ink)] bg-[var(--ink)] text-white"
-              : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
-          )}
-        >
-          <span>Filter</span>
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-        </button>
+      {/* Unified Filter Bar (matching Home: Filter + Sort by + Veg/Non-Veg toggles) */}
+      <RestaurantFilterBar
+        activeFilterCount={activeFilterCount}
+        sortBy={sortBy}
+        vegMode={vegMode}
+        profileDiet={profileDiet}
+        onOpenFilters={() => setFilterOpen(true)}
+        onChangeSort={setSortBy}
+        onChangeVegMode={setVegMode}
+      />
 
-        {/* Sort By dropdown */}
-        <div className="relative inline-flex shrink-0 items-center">
-          <select
-            aria-label="Sort By"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortMode)}
-            className={cn(
-              "h-10 appearance-none rounded-full border bg-[var(--surface)] pl-4 pr-9 text-sm font-medium transition-colors focus:border-[var(--brand)]",
-              sortBy !== "relevance"
-                ? "border-[var(--ink)] text-[var(--ink)]"
-                : "border-[var(--line)] text-[var(--ink)]",
-            )}
-          >
-            <option value="relevance">Sort By</option>
-            <option value="rating">Rating: High to Low</option>
-            <option value="eta">Delivery Time</option>
-            <option value="price_asc">Cost: Low to High</option>
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-[var(--ink-muted)]" />
+      {/* Section Heading + Safety Summary */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-[26px]">
+            Restaurants to explore
+          </h2>
+          <span className="rounded-full bg-[var(--surface-warm)] px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--ink-muted)]">
+            {filtered.length} {filtered.length === 1 ? "place" : "places"}
+          </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMinRating4((v) => !v)}
-          aria-pressed={minRating4}
-          className={cn(
-            "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-            minRating4
-              ? "border-[var(--ink)] bg-[var(--ink)] text-white"
-              : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
-          )}
-        >
-          Ratings 4.0+
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFastOnly((v) => !v)}
-          aria-pressed={fastOnly}
-          className={cn(
-            "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-            fastOnly
-              ? "border-[var(--ink)] bg-[var(--ink)] text-white"
-              : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
-          )}
-        >
-          Delivery Time (&le;30m)
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMaxBand((prev) => (prev === 2 ? null : 2))}
-          aria-pressed={maxBand === 2}
-          className={cn(
-            "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-            maxBand === 2
-              ? "border-[var(--ink)] bg-[var(--ink)] text-white"
-              : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
-          )}
-        >
-          Budget Friendly (₹₹)
-        </button>
-
-        {hasClosed && (
-          <button
-            type="button"
-            onClick={() => setShowClosed((v) => !v)}
-            aria-pressed={showClosed}
-            className={cn(
-              "inline-flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-              showClosed
-                ? "border-[var(--ink)] bg-[var(--ink)] text-white"
-                : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]",
-            )}
-          >
-            Show closed
-          </button>
+        {hiddenSafety > 0 && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--success-tint)] px-3 py-1 text-xs font-medium text-[var(--rating-green)]">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {hidden.by_allergen > 0
+                ? `${hidden.by_allergen} allergen`
+                : ""}
+              {hidden.by_allergen > 0 && hidden.by_diet > 0 ? " · " : ""}
+              {hidden.by_diet > 0
+                ? `${hidden.by_diet} diet`
+                : ""}{" "}
+              {hiddenSafety === 1 ? "dish hidden" : "dishes hidden"}
+            </span>
+          </span>
         )}
       </div>
 
-      {/* Section Heading */}
-      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-2">
-        <h2 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
-          Restaurants to explore
-        </h2>
-        <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
-          {filtered.length} {filtered.length === 1 ? "place" : "places"} in {city}
-        </span>
-      </div>
-
-      {hiddenSafety > 0 && (
-        <p className="text-xs font-medium text-[var(--ink-muted)]">
-          {hidden.by_allergen > 0
-            ? `${hidden.by_allergen} dishes hidden for your allergens`
-            : ""}
-          {hidden.by_allergen > 0 && hidden.by_diet > 0 ? " · " : ""}
-          {hidden.by_diet > 0
-            ? `${hidden.by_diet} dishes hidden for your diet`
-            : ""}
-        </p>
-      )}
-
-      {/* 4-Column Clean Photo Grid (matching reference image) */}
+      {/* 4-Column Clean Photo Grid with Floating Hover Frame */}
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-6 py-14 text-center">
           <p className="text-base font-semibold text-[var(--ink)]">
@@ -212,14 +174,8 @@ export function CravingClient({
           </p>
           <button
             type="button"
-            onClick={() => {
-              setSortBy("relevance");
-              setMinRating4(false);
-              setFastOnly(false);
-              setMaxBand(null);
-              setShowClosed(false);
-            }}
-            className="mt-4 inline-flex h-10 items-center rounded-xl bg-[var(--brand-cta)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-hover)]"
+            onClick={clearAll}
+            className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-[var(--brand-cta)] px-5 text-sm font-semibold text-white"
           >
             Clear filters
           </button>
@@ -230,7 +186,7 @@ export function CravingClient({
             <Link
               key={r.id}
               href={`/restaurants/${r.id}`}
-              className="group block space-y-2.5"
+              className="group relative z-0 -m-2.5 block space-y-2.5 rounded-2xl border border-transparent p-2.5 transition-all duration-200 hover:z-10 hover:border-[var(--line)] hover:bg-[var(--surface)] hover:shadow-[var(--shadow-float)]"
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[var(--surface-warm)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -249,29 +205,50 @@ export function CravingClient({
                 )}
               </div>
 
-              <div className="space-y-0.5 px-0.5">
-                <h3 className="truncate text-lg font-bold leading-tight text-[var(--ink)] group-hover:text-[var(--brand-cta)]">
-                  {r.name}
-                </h3>
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--rating-green)] text-white">
-                    <Star className="h-3 w-3 fill-current" />
-                  </span>
-                  <span className="tabular-nums">{r.rating.toFixed(1)}</span>
-                  <span className="text-[var(--ink-muted)]">•</span>
-                  <span className="tabular-nums">{formatMinutes(r.eta_minutes)}</span>
+              <div className="flex items-start justify-between gap-2 px-0.5 pt-0.5">
+                <div className="min-w-0 space-y-1">
+                  <h3 className="truncate text-[15px] font-bold text-[var(--ink)] group-hover:text-[var(--brand-cta)]">
+                    {r.name}
+                  </h3>
+                  <p className="truncate text-xs text-[var(--ink-muted)]">
+                    {r.cuisine} · {r.city}
+                  </p>
+                  <div className="pt-0.5 text-[11px]">
+                    <PriceCoin band={r.price_band} size="xs" />
+                  </div>
                 </div>
-                <p className="truncate text-sm text-[var(--ink-muted)]">
-                  {r.cuisine} · {getPriceBandText(r.price_band)}
-                </p>
-                <p className="truncate text-sm text-[var(--ink-muted)]">
-                  {r.city}
-                </p>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <span className="inline-flex items-center rounded-full bg-[var(--rating-green)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                    {r.rating.toFixed(1)} ★
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
+                    <Timer className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                    {formatMinutes(r.eta_minutes)}
+                  </span>
+                </div>
               </div>
             </Link>
           ))}
         </div>
       )}
+
+      {/* 2-Pane Filter Dialog (matching Home) */}
+      <FilterModal
+        open={filterOpen}
+        value={currentFilterState}
+        availableCuisines={[craving.cuisine]}
+        hasClosedRestaurants={hasClosed}
+        profileDiet={profileDiet}
+        onClose={() => setFilterOpen(false)}
+        onApply={(next) => {
+          setSortBy(next.sortBy);
+          setVegMode(next.vegMode);
+          setMaxEta(next.maxEta);
+          setMinRating(next.minRating);
+          setBudgetBand(next.budgetBand);
+          setShowClosed(next.showClosed);
+        }}
+      />
     </div>
   );
 }

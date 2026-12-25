@@ -15,6 +15,7 @@ import {
   ShoppingBag,
   Sparkles,
   Square,
+  Timer,
   Users,
   Volume2,
   VolumeX,
@@ -30,7 +31,7 @@ import {
 } from "./primitives";
 import type { ApiDishSummary, ApiOrder, ApiPreviewResponse } from "./types";
 import { normalizeAudioMime } from "@/domain/voice";
-import { getDishImage } from "@/lib/food-images";
+import { assignUniqueDishImages, getDishImage } from "@/lib/food-images";
 import { formatMinutes, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -713,7 +714,9 @@ export function GenieClient({
               your diet or allergens.
             </p>
           )}
-          {cards.length > 0 && (
+          {cards.length > 0 && (() => {
+            const cardImgs = assignUniqueDishImages(cards.map((c) => c.dish));
+            return (
             <div className="space-y-1">
               {cards.length > 3 && (
                 <p className="px-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
@@ -730,7 +733,7 @@ export function GenieClient({
                     <div className="aspect-[16/10] w-full overflow-hidden bg-[var(--surface-warm)]">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={getDishImage(dish.base_name, dish.id)}
+                        src={cardImgs.get(dish.id) ?? getDishImage(dish.base_name, dish.id)}
                         alt={dish.name}
                         className="h-full w-full object-cover"
                       />
@@ -745,8 +748,11 @@ export function GenieClient({
                             {dish.name}
                           </p>
                         </div>
-                        <p className="truncate text-[11px] text-[var(--ink-muted)]">
-                          {restName} · {formatMinutes(dish.eta_minutes)}
+                        <p className="flex items-center gap-1 truncate text-[11px] text-[var(--ink-muted)]">
+                          <span className="truncate">{restName}</span>
+                          <span aria-hidden="true">·</span>
+                          <Timer className="h-3 w-3 shrink-0" />
+                          <span className="shrink-0">{formatMinutes(dish.eta_minutes)}</span>
                         </p>
                       </div>
                       <div className="flex items-center justify-between border-t border-[var(--line)] pt-1.5">
@@ -768,7 +774,8 @@ export function GenieClient({
                 ))}
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
       );
     }
@@ -785,7 +792,8 @@ export function GenieClient({
             <h3 className="text-base font-semibold text-[var(--ink)]">
               {preview.restaurant.name}
             </h3>
-            <span className="text-xs font-medium text-[var(--ink-muted)]">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)]">
+              <Timer className="h-3.5 w-3.5 shrink-0" />
               {formatMinutes(preview.eta_minutes)}
             </span>
           </div>

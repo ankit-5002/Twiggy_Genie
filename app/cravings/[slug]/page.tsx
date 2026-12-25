@@ -34,6 +34,7 @@ export default async function CravingPage({
       <CravingClient
         craving={craving}
         city={city}
+        profileDiet={profile.diet ?? "veg"}
         restaurants={result.restaurants}
         hidden={result.hidden}
       />

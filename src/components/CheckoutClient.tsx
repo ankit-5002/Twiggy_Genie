@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Clock, MapPin, ShieldCheck } from "lucide-react";
+import { AlertTriangle, MapPin, ShieldCheck, Timer } from "lucide-react";
 import { useCart } from "./CartContext";
 import { BillSummary, EmptyState, Modal } from "./primitives";
 import type { ApiOrder, ApiPreviewResponse } from "./types";
@@ -248,7 +248,7 @@ export function CheckoutClient({
             {preview.restaurant.name}
           </h2>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)]">
-            <Clock className="h-3.5 w-3.5" />
+            <Timer className="h-3.5 w-3.5 shrink-0" />
             {formatMinutes(preview.eta_minutes)}
           </span>
         </div>

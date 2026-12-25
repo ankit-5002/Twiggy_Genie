@@ -1,11 +1,41 @@
+import dishManifest from "./dish-image-manifest.json";
+
 const IMG = (name: string) => `/images/food/${name}.jpg`;
+
+const DISH_IMAGE_MANIFEST: Readonly<Record<string, readonly string[]>> = dishManifest;
+
+const VARIANT_SUFFIX_RE = /\s*\((Regular|Large|Combo|Special)\)\s*$/i;
+
+export function toDishSlug(dishName: string): string {
+  return dishName
+    .replace(VARIANT_SUFFIX_RE, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function getExactDishPool(dishName: string): readonly string[] | null {
+  const slug = toDishSlug(dishName);
+  const direct = DISH_IMAGE_MANIFEST[slug];
+  if (direct && direct.length > 0) return direct;
+
+  // Careful substring match for free-form strings (e.g. weather suggestions)
+  const keys = Object.keys(DISH_IMAGE_MANIFEST).sort((a, b) => b.length - a.length);
+  for (const key of keys) {
+    if (slug === key || slug.includes(key) || key.includes(slug)) {
+      const pool = DISH_IMAGE_MANIFEST[key];
+      if (pool && pool.length > 0) return pool;
+    }
+  }
+  return null;
+}
 
 export const ALL_FOOD_IMAGES: readonly string[] = [
   IMG("biryani"),
   IMG("lamb-biryani"),
   IMG("chicken-mandi"),
   IMG("dosa"),
-  IMG("kedgeree"),
   IMG("north-indian"),
   IMG("matar-paneer"),
   IMG("dal-fry"),
@@ -21,7 +51,6 @@ export const ALL_FOOD_IMAGES: readonly string[] = [
   IMG("lo-mein-noodles"),
   IMG("kung-pao-chicken"),
   IMG("kung-po-prawns"),
-  IMG("mapo-tofu"),
   IMG("orange-chicken"),
   IMG("general-tsos"),
   IMG("egg-rolls"),
@@ -30,7 +59,6 @@ export const ALL_FOOD_IMAGES: readonly string[] = [
   IMG("paratha-wrap"),
   IMG("bread-omelette"),
   IMG("desserts"),
-  IMG("modak-sweet"),
   IMG("chocolate-brownie"),
   IMG("fruit-custard"),
   IMG("healthy"),
@@ -39,83 +67,105 @@ export const ALL_FOOD_IMAGES: readonly string[] = [
   IMG("seafood"),
   IMG("masala-fish"),
   IMG("fish-curry"),
-  IMG("prawn-curry"),
   IMG("prawn-stew"),
   IMG("grilled-prawns"),
   IMG("crab-curry"),
+  // Also include verified dish library images so Home grids stay unique
+  "/images/food/dishes/veg-thali-coastal-2.jpg",
+  "/images/food/dishes/idli-sambar-1.jpg",
+  "/images/food/dishes/medu-vada-1.jpg",
+  "/images/food/dishes/chole-bhature-1.jpg",
+  "/images/food/dishes/pav-bhaji-2.jpg",
+  "/images/food/dishes/pani-puri-1.jpg",
+  "/images/food/dishes/vada-pav-1.jpg",
+  "/images/food/dishes/dabeli-1.jpg",
+  "/images/food/dishes/rasmalai-2.jpg",
+  "/images/food/dishes/dal-makhani-1.jpg",
+  "/images/food/dishes/kadai-paneer-1.jpg",
+  "/images/food/dishes/paneer-butter-masala-1.jpg",
 ];
 
 const CUISINE_POOLS: Readonly<Record<string, readonly string[]>> = {
   biryani: [
+    "/images/food/dishes/hyderabadi-chicken-biryani-1.jpg",
+    "/images/food/dishes/mutton-biryani-3.jpg",
+    "/images/food/dishes/veg-dum-biryani-1.jpg",
+    "/images/food/dishes/paneer-biryani-1.jpg",
+    "/images/food/dishes/egg-biryani-1.jpg",
     IMG("biryani"),
     IMG("lamb-biryani"),
     IMG("chicken-mandi"),
-    IMG("kedgeree"),
-    IMG("rice-bowl"),
-    IMG("chicken-handi"),
   ],
   "south indian": [
-    IMG("dosa"),
-    IMG("kedgeree"),
-    IMG("masala-fish"),
-    IMG("dal-fry"),
-    IMG("baingan-bharta"),
-    IMG("prawn-curry"),
+    "/images/food/dishes/masala-dosa-1.jpg",
+    "/images/food/dishes/masala-dosa-2.jpg",
+    "/images/food/dishes/mysore-masala-dosa-1.jpg",
+    "/images/food/dishes/idli-sambar-1.jpg",
+    "/images/food/dishes/medu-vada-1.jpg",
+    "/images/food/dishes/rava-upma-2.jpg",
+    "/images/food/dishes/veg-thali-coastal-2.jpg",
+    "/images/food/dishes/chettinad-chicken-3.jpg",
   ],
   "north indian": [
+    "/images/food/dishes/paneer-butter-masala-1.jpg",
+    "/images/food/dishes/kadai-paneer-1.jpg",
+    "/images/food/dishes/dal-makhani-1.jpg",
+    "/images/food/dishes/chole-bhature-1.jpg",
+    "/images/food/dishes/aloo-paratha-1.jpg",
+    "/images/food/dishes/butter-chicken-2.jpg",
+    "/images/food/dishes/rogan-josh-1.jpg",
     IMG("north-indian"),
     IMG("matar-paneer"),
-    IMG("chicken-handi"),
     IMG("dal-fry"),
-    IMG("rajma-curry"),
-    IMG("rogan-josh"),
-    IMG("tandoori-chicken"),
-    IMG("chickpea-curry"),
-    IMG("baingan-bharta"),
-    IMG("nutty-chicken-curry"),
   ],
   chinese: [
-    IMG("chinese"),
-    IMG("fried-rice"),
+    "/images/food/dishes/veg-hakka-noodles-3.jpg",
+    "/images/food/dishes/veg-manchurian-2.jpg",
+    "/images/food/dishes/chilli-paneer-1.jpg",
+    "/images/food/dishes/kung-pao-chicken-3.jpg",
+    "/images/food/dishes/egg-fried-rice-2.jpg",
+    "/images/food/dishes/schezwan-fried-rice-2.jpg",
     IMG("lo-mein-noodles"),
-    IMG("kung-pao-chicken"),
-    IMG("kung-po-prawns"),
-    IMG("mapo-tofu"),
-    IMG("orange-chicken"),
-    IMG("general-tsos"),
-    IMG("egg-rolls"),
+    IMG("fried-rice"),
+    IMG("chinese"),
   ],
   "street food": [
-    IMG("street-food"),
+    "/images/food/dishes/pani-puri-1.jpg",
+    "/images/food/dishes/pav-bhaji-2.jpg",
+    "/images/food/dishes/vada-pav-3.jpg",
+    "/images/food/dishes/dabeli-1.jpg",
+    "/images/food/dishes/bhel-puri-1.jpg",
+    "/images/food/dishes/chicken-kathi-roll-1.jpg",
     IMG("paratha-wrap"),
-    IMG("egg-rolls"),
-    IMG("bread-omelette"),
-    IMG("chickpea-curry"),
-    IMG("tandoori-chicken"),
+    IMG("street-food"),
   ],
   desserts: [
+    "/images/food/dishes/gulab-jamun-1.jpg",
+    "/images/food/dishes/rasmalai-2.jpg",
+    "/images/food/dishes/chocolate-brownie-1.jpg",
+    "/images/food/dishes/fruit-custard-3.jpg",
+    "/images/food/dishes/peanut-chikki-2.jpg",
     IMG("desserts"),
     IMG("chocolate-brownie"),
-    IMG("fruit-custard"),
-    IMG("modak-sweet"),
   ],
   healthy: [
-    IMG("healthy"),
+    "/images/food/dishes/quinoa-salad-4.jpg",
+    "/images/food/dishes/sprouts-chaat-2.jpg",
+    "/images/food/dishes/paneer-tikka-salad-2.jpg",
+    "/images/food/dishes/grilled-chicken-bowl-2.jpg",
+    "/images/food/dishes/millet-khichdi-2.jpg",
     IMG("quinoa-salad"),
-    IMG("prawn-salad"),
-    IMG("rice-bowl"),
-    IMG("dal-fry"),
-    IMG("mapo-tofu"),
+    IMG("healthy"),
   ],
   seafood: [
+    "/images/food/dishes/prawn-curry-3.jpg",
+    "/images/food/dishes/fish-fry-3.jpg",
+    "/images/food/dishes/crab-masala-2.jpg",
     IMG("seafood"),
     IMG("masala-fish"),
     IMG("fish-curry"),
-    IMG("prawn-curry"),
     IMG("prawn-stew"),
-    IMG("grilled-prawns"),
     IMG("crab-curry"),
-    IMG("kung-po-prawns"),
   ],
 };
 
@@ -136,81 +186,75 @@ function getPoolForCuisine(cuisine: string): readonly string[] {
   return CUISINE_POOLS["north indian"]!;
 }
 
+const RESTAURANT_COVER_OVERRIDES: Readonly<Record<string, string>> = {
+  // Royal Darbar 61 — sunlit editorial Pav Bhaji cover (served on R061's menu)
+  R061: "/images/food/dishes/pav-bhaji-2.jpg",
+};
+
 export function getCuisineImage(cuisine: string, seedId = cuisine): string {
+  const override = RESTAURANT_COVER_OVERRIDES[seedId];
+  if (override) return override;
   const pool = getPoolForCuisine(cuisine);
   return pool[hashId(seedId) % pool.length]!;
 }
 
 /**
- * Maps an individual dish name strictly to a matching photo for THAT dish
- * (never falls back to an unrelated dish like crab curry for a dosa).
- * When a restaurant lists multiple variants (Regular / Large / Combo / Special)
- * of the same base dish at different prices, each variant keeps its truthful
- * dish photo and uses a subtle framing variation.
+ * Maps any dish name strictly to a verified photo of THAT exact dish from the
+ * 141-image dish library (`src/lib/dish-image-manifest.json`).
+ * Never falls back to an unrelated dish (e.g. seafood for a veg thali).
  */
 export function getDishImage(dishName: string, seedId = dishName): string {
-  const n = dishName.toLowerCase();
-  if (n.includes("brownie")) return IMG("chocolate-brownie");
-  if (n.includes("custard")) return IMG("fruit-custard");
-  if (n.includes("gulab jamun")) return IMG("desserts");
-  if (n.includes("rasmalai") || n.includes("chikki")) return IMG("modak-sweet");
-  if (n.includes("crab")) return IMG("crab-curry");
-  if (n.includes("prawn")) {
-    return hashId(seedId) % 2 === 0 ? IMG("prawn-curry") : IMG("prawn-stew");
+  const exactPool = getExactDishPool(dishName);
+  if (exactPool) {
+    return exactPool[hashId(seedId) % exactPool.length]!;
   }
-  if (n.includes("fish")) {
-    return hashId(seedId) % 2 === 0 ? IMG("masala-fish") : IMG("fish-curry");
-  }
-  if (n.includes("kung pao")) return IMG("kung-pao-chicken");
-  if (n.includes("veg manchurian")) return IMG("chinese");
-  if (n.includes("manchurian")) return IMG("general-tsos");
-  if (n.includes("hakka noodles") || n.includes("noodle")) return IMG("lo-mein-noodles");
-  if (n.includes("fried rice")) return IMG("fried-rice");
-  if (n.includes("chilli paneer")) return IMG("mapo-tofu");
-  if (n.includes("mutton biryani")) return IMG("lamb-biryani");
-  if (n.includes("hyderabadi") || n.includes("chicken biryani")) return IMG("biryani");
-  if (n.includes("paneer biryani")) return IMG("lamb-biryani");
-  if (n.includes("veg dum biryani")) return IMG("chicken-mandi");
-  if (n.includes("egg biryani")) return IMG("kedgeree");
-  if (n.includes("biryani")) return IMG("biryani");
-  if (n.includes("rogan josh")) return IMG("rogan-josh");
-  if (n.includes("butter chicken")) return IMG("chicken-handi");
-  if (n.includes("chettinad")) return IMG("nutty-chicken-curry");
-  if (n.includes("grilled chicken")) return IMG("rice-bowl");
-  if (n.includes("kathi roll")) return IMG("paratha-wrap");
-  if (n.includes("paneer butter masala")) return IMG("north-indian");
-  if (n.includes("kadai paneer")) return IMG("matar-paneer");
-  if (n.includes("paneer tikka salad")) return IMG("healthy");
-  if (n.includes("paneer tikka")) return IMG("tandoori-chicken");
-  if (n.includes("dal makhani") || n.includes("khichdi")) return IMG("dal-fry");
-  if (n.includes("chole")) return IMG("chickpea-curry");
-  if (n.includes("baingan")) return IMG("baingan-bharta");
-  if (n.includes("quinoa")) return IMG("quinoa-salad");
-  if (n.includes("sprouts")) return IMG("healthy");
-  if (n.includes("dosa")) return IMG("dosa");
-  if (n.includes("pav bhaji") || n.includes("vada pav") || n.includes("dabeli") || n.includes("puri")) {
-    return IMG("street-food");
-  }
-  if (n.includes("egg")) return IMG("bread-omelette");
-  if (n.includes("paratha")) return IMG("paratha-wrap");
-  if (n.includes("jeera rice") || n.includes("lemon rice")) return IMG("rice-bowl");
-  if (n.includes("veg thali")) return IMG("seafood");
-  if (n.includes("idli") || n.includes("vada") || n.includes("upma")) {
-    return IMG("dosa");
-  }
-  return IMG("north-indian");
+  return getCuisineImage(dishName, seedId);
 }
 
 /**
- * Returns the truthful photo matching each dish name.
- * Never swaps a dish for an unrelated photo just to force uniqueness.
+ * Assigns verified, exact-dish photos across a list of dishes while guaranteeing
+ * that duplicate dishes with the same name (or variants up to the dish's photo
+ * count) always receive DIFFERENT photos of that exact dish.
  */
 export function assignUniqueDishImages(
-  dishes: readonly { id: string; base_name: string; category: string }[],
+  dishes: readonly { id: string; base_name: string; name?: string; category?: string }[],
 ): Map<string, string> {
   const result = new Map<string, string>();
+  const usedByExactName = new Map<string, Set<string>>();
+  const usedCountByBaseAndImg = new Map<string, Map<string, number>>();
+
   for (const dish of dishes) {
-    result.set(dish.id, getDishImage(dish.base_name, dish.id));
+    const slug = toDishSlug(dish.base_name);
+    const exactKey = (dish.name ?? dish.base_name).trim().toLowerCase();
+    const pool = getExactDishPool(dish.base_name);
+    if (!pool || pool.length === 0) {
+      result.set(dish.id, getDishImage(dish.base_name, dish.id));
+      continue;
+    }
+
+    const usedExact = usedByExactName.get(exactKey) ?? new Set<string>();
+    const baseCounts = usedCountByBaseAndImg.get(slug) ?? new Map<string, number>();
+
+    // Prefer photos NOT yet used by this exact dish name, then least-used across variants
+    let bestImg = pool[0]!;
+    let bestScore = Number.POSITIVE_INFINITY;
+    const startOffset = hashId(dish.id) % pool.length;
+    for (let i = 0; i < pool.length; i++) {
+      const candidate = pool[(startOffset + i) % pool.length]!;
+      const exactPenalty = usedExact.has(candidate) ? 1000 : 0;
+      const baseCount = baseCounts.get(candidate) ?? 0;
+      const score = exactPenalty + baseCount;
+      if (score < bestScore) {
+        bestScore = score;
+        bestImg = candidate;
+      }
+    }
+
+    usedExact.add(bestImg);
+    usedByExactName.set(exactKey, usedExact);
+    baseCounts.set(bestImg, (baseCounts.get(bestImg) ?? 0) + 1);
+    usedCountByBaseAndImg.set(slug, baseCounts);
+    result.set(dish.id, bestImg);
   }
   return result;
 }
@@ -218,7 +262,7 @@ export function assignUniqueDishImages(
 /**
  * Assigns a guaranteed-unique image URL to every restaurant card on screen,
  * preferring cuisine-matched images first and falling back to unused photos
- * from the 42-image library so no two visible cards ever repeat a photo.
+ * from the verified food library so no two visible cards ever repeat a photo.
  */
 export function assignUniqueRestaurantImages(
   restaurants: readonly { id: string; cuisine: string }[],
@@ -232,11 +276,18 @@ export function assignUniqueRestaurantImages(
     const startIdx = hashId(r.id) % pool.length;
     let chosen: string | null = null;
 
-    for (let i = 0; i < pool.length; i++) {
-      const candidate = pool[(startIdx + i) % pool.length]!;
-      if (!used.has(candidate)) {
-        chosen = candidate;
-        break;
+    const override = RESTAURANT_COVER_OVERRIDES[r.id];
+    if (override && !used.has(override)) {
+      chosen = override;
+    }
+
+    if (!chosen) {
+      for (let i = 0; i < pool.length; i++) {
+        const candidate = pool[(startIdx + i) % pool.length]!;
+        if (!used.has(candidate)) {
+          chosen = candidate;
+          break;
+        }
       }
     }
 
@@ -273,56 +324,56 @@ export const CRAVING_TILES: readonly CravingTile[] = [
     label: "Biryani",
     tagline: "Fragrant saffron rice layered with rich spices to make every meal special.",
     cuisine: "Biryani",
-    image: IMG("biryani"),
+    image: "/images/food/dishes/hyderabadi-chicken-biryani-1.jpg",
   },
   {
     slug: "dosa",
     label: "Dosa",
     tagline: "Crisp golden dosas and warm South Indian comfort served fresh to your door.",
     cuisine: "South Indian",
-    image: IMG("dosa"),
+    image: "/images/food/dishes/masala-dosa-1.jpg",
   },
   {
     slug: "north-indian",
     label: "North Indian",
     tagline: "Rich gravies, smoky tandoor favourites, and buttery naan straight from the kadai.",
     cuisine: "North Indian",
-    image: IMG("north-indian"),
+    image: "/images/food/dishes/paneer-butter-masala-1.jpg",
   },
   {
     slug: "chinese",
     label: "Chinese",
     tagline: "Wok-tossed noodles, fiery Manchurian, and hearty bowls made to order.",
     cuisine: "Chinese",
-    image: IMG("chinese"),
+    image: "/images/food/dishes/veg-hakka-noodles-3.jpg",
   },
   {
     slug: "street-food",
     label: "Street Food",
     tagline: "Tangy chaats, buttered pav, and bold Indian street classics anytime you crave them.",
     cuisine: "Street Food",
-    image: IMG("street-food"),
+    image: "/images/food/dishes/pani-puri-1.jpg",
   },
   {
     slug: "healthy",
     label: "Healthy",
     tagline: "Fresh grain bowls, protein-packed salads, and wholesome bites that feel light.",
     cuisine: "Healthy",
-    image: IMG("healthy"),
+    image: "/images/food/dishes/quinoa-salad-4.jpg",
   },
   {
     slug: "seafood",
     label: "Seafood",
     tagline: "Coastal curries, spiced fish fry, and fresh catches cooked with bold masalas.",
     cuisine: "Seafood",
-    image: IMG("seafood"),
+    image: "/images/food/dishes/prawn-curry-3.jpg",
   },
   {
     slug: "desserts",
     label: "Desserts",
     tagline: "Warm gulab jamun, creamy rasmalai, and sweet treats to end every meal right.",
     cuisine: "Desserts",
-    image: IMG("desserts"),
+    image: "/images/food/dishes/rasmalai-2.jpg",
   },
 ];
 

@@ -10,18 +10,20 @@ import {
   Search,
   ShoppingBag,
   Sparkles,
+  Star,
+  Timer,
   Users,
 } from "lucide-react";
 import { useCart } from "./CartContext";
 import { CartPanel } from "./Cards";
-import { Modal, QuantityStepper, SpiceDots, VegMark } from "./primitives";
+import { Modal, PriceCoin, QuantityStepper, SpiceDots, VegMark } from "./primitives";
 import type { ApiMenuResponse } from "./types";
 import {
   assignUniqueDishImages,
   getCuisineImage,
   getDishImage,
 } from "@/lib/food-images";
-import { formatMinutes, formatRupees, getPriceBandText } from "@/lib/format";
+import { formatMinutes, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
@@ -193,9 +195,15 @@ export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3">
                 <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                  <span className="font-mono font-medium tabular-nums text-[var(--ink)]">
-                    {fastestEta > 0 ? `${formatMinutes(fastestEta)} · ` : ""}
-                    {getPriceBandText(menu.restaurant.price_band)} for two
+                  <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums text-[var(--ink)]">
+                    {fastestEta > 0 && (
+                      <>
+                        <Timer className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+                        <span>{formatMinutes(fastestEta)}</span>
+                        <span aria-hidden="true">·</span>
+                      </>
+                    )}
+                    <PriceCoin band={menu.restaurant.price_band} size="xs" />
                   </span>
                   <span
                     className={cn(
@@ -321,17 +329,18 @@ export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
                       <article
                         key={dish.id}
                         className={cn(
-                          "flex items-start justify-between gap-4 rounded-2xl border p-4 transition-shadow",
+                          "flex items-center justify-between gap-5 rounded-2xl border p-4 sm:p-5 transition-shadow",
                           blocked
-                            ? "border-[var(--line)] bg-[var(--blocked-tint)] opacity-85"
+                            ? "border-[var(--line)] bg-[var(--blocked-tint)] opacity-90"
                             : "border-[var(--line)] bg-[var(--surface)] hover:shadow-[var(--shadow-card)]",
                         )}
                       >
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div className="min-w-0 flex-1 space-y-2.5">
+                          {/* Row 1: Dietary mark + tags */}
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <VegMark type={dish.veg_type} />
                             {isBestseller && (
-                              <span className="text-[11px] font-bold text-[var(--brand-cta)]">
+                              <span className="rounded-full bg-[var(--brand-tint)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--brand-cta)]">
                                 Bestseller
                               </span>
                             )}
@@ -340,39 +349,63 @@ export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
                                 Jain friendly
                               </span>
                             )}
-                          </div>
-
-                          <div className="flex flex-wrap items-baseline gap-2">
-                            <h3 className="text-base font-bold text-[var(--ink)]">
-                              {dish.base_name}
-                            </h3>
                             {dish.variant && (
-                              <span className="rounded-full bg-[var(--surface-warm)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
+                              <span className="rounded-full border border-[var(--line)] bg-[var(--surface-warm)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
                                 {dish.variant}
                               </span>
                             )}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2.5 text-xs text-[var(--ink-muted)]">
-                            <span className="font-mono font-semibold tabular-nums text-[var(--ink)]">
+                          {/* Row 2: Dish name + Price */}
+                          <div className="space-y-0.5">
+                            <h3 className="text-[17px] font-bold leading-snug text-[var(--ink)]">
+                              {dish.base_name}
+                            </h3>
+                            <p className="font-mono text-base font-bold tabular-nums text-[var(--ink)]">
                               {formatRupees(dish.price)}
-                            </span>
-                            <span className="font-semibold text-[var(--rating-green)]">
-                              ★ {dish.rating.toFixed(1)}
-                            </span>
-                            <span>·</span>
-                            <span>{formatMinutes(dish.eta_minutes)}</span>
-                            <SpiceDots level={dish.spice_level} />
+                            </p>
                           </div>
 
+                          {/* Row 3: Rating · ETA · Spice */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-tint)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[var(--rating-green)]">
+                              <Star className="h-3 w-3 fill-current" />
+                              {dish.rating.toFixed(1)}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-warm)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
+                              <Timer className="h-3 w-3 shrink-0" />
+                              <span>{formatMinutes(dish.eta_minutes)}</span>
+                            </span>
+                            {dish.spice_level === 0 ? (
+                              <span className="rounded-full bg-[var(--surface-warm)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
+                                Mild
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full bg-[var(--surface-warm)] px-2 py-0.5">
+                                <SpiceDots level={dish.spice_level} />
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Row 4: Allergens or Blocked reason */}
                           {dish.allergens.length > 0 && !blocked && (
-                            <p className="text-[11px] text-[var(--ink-muted)]">
-                              Contains: {dish.allergens.map((a) => a.replace("_", " ")).join(", ")}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <span className="text-[11px] font-medium text-[var(--ink-muted)]">
+                                Contains:
+                              </span>
+                              {dish.allergens.map((a) => (
+                                <span
+                                  key={a}
+                                  className="rounded-md border border-[var(--line)] bg-[var(--surface-page)] px-1.5 py-0.5 text-[10px] font-medium capitalize text-[var(--ink-muted)]"
+                                >
+                                  {a.replace("_", " ")}
+                                </span>
+                              ))}
+                            </div>
                           )}
 
                           {blocked && reasons.length > 0 && (
-                            <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--blocked)]">
+                            <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--blocked)]">
                               <Lock className="h-3 w-3 shrink-0" />
                               <span>{reasons.join(", ")}</span>
                             </div>
