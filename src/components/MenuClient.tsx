@@ -16,7 +16,11 @@ import { useCart } from "./CartContext";
 import { CartPanel } from "./Cards";
 import { Modal, QuantityStepper, SpiceDots, VegMark } from "./primitives";
 import type { ApiMenuResponse } from "./types";
-import { getCuisineImage, getDishImage } from "@/lib/food-images";
+import {
+  assignUniqueDishImages,
+  getCuisineImage,
+  getDishImage,
+} from "@/lib/food-images";
 import { formatMinutes, formatRupees, getPriceBandText } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -119,6 +123,12 @@ export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
       : 0;
 
   const heroImage = getCuisineImage(menu.restaurant.cuisine, menu.restaurant.id);
+
+  // Guarantee a distinct photo for every single dish & variant on this menu
+  const dishImages = useMemo(
+    () => assignUniqueDishImages(menu.dishes, new Set([heroImage])),
+    [menu.dishes, heroImage],
+  );
 
   return (
     <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
@@ -374,7 +384,7 @@ export function MenuClient({ menu }: { menu: ApiMenuResponse }) {
                           <div className="h-24 w-24 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface-warm)] sm:h-28 sm:w-28">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                              src={getDishImage(dish.base_name, dish.id)}
+                              src={dishImages.get(dish.id) ?? getDishImage(dish.base_name, dish.id)}
                               alt={dish.base_name}
                               className={cn(
                                 "h-full w-full object-cover",

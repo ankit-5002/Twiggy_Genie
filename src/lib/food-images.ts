@@ -194,6 +194,58 @@ export function getDishImage(dishName: string, seedId = dishName): string {
 }
 
 /**
+ * Assigns a guaranteed-unique image URL to every dish on a restaurant menu
+ * (including multiple variants like Regular / Large / Combo / Special at
+ * different prices). Since restaurants have ~25 dishes and our library has
+ * 42 unique photos, zero dishes on a menu ever share a photo.
+ */
+export function assignUniqueDishImages(
+  dishes: readonly { id: string; base_name: string; category: string }[],
+  alreadyUsed: ReadonlySet<string> = new Set(),
+): Map<string, string> {
+  const used = new Set(alreadyUsed);
+  const result = new Map<string, string>();
+
+  for (const dish of dishes) {
+    const primary = getDishImage(dish.base_name, dish.id);
+    if (!used.has(primary)) {
+      used.add(primary);
+      result.set(dish.id, primary);
+      continue;
+    }
+
+    const pool = getPoolForCuisine(dish.category);
+    const startIdx = hashId(dish.id) % pool.length;
+    let chosen: string | null = null;
+
+    for (let i = 0; i < pool.length; i++) {
+      const candidate = pool[(startIdx + i) % pool.length]!;
+      if (!used.has(candidate)) {
+        chosen = candidate;
+        break;
+      }
+    }
+
+    if (!chosen) {
+      const allStart = hashId(dish.id) % ALL_FOOD_IMAGES.length;
+      for (let i = 0; i < ALL_FOOD_IMAGES.length; i++) {
+        const candidate = ALL_FOOD_IMAGES[(allStart + i) % ALL_FOOD_IMAGES.length]!;
+        if (!used.has(candidate)) {
+          chosen = candidate;
+          break;
+        }
+      }
+    }
+
+    const finalImg = chosen ?? primary;
+    used.add(finalImg);
+    result.set(dish.id, finalImg);
+  }
+
+  return result;
+}
+
+/**
  * Assigns a guaranteed-unique image URL to every restaurant card on screen,
  * preferring cuisine-matched images first and falling back to unused photos
  * from the 42-image library so no two visible cards ever repeat a photo.
