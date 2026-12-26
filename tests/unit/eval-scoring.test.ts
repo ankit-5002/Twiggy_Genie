@@ -80,6 +80,14 @@ describe("eval harness scoring and reporting", () => {
     };
     const refuseTrace = await runStubAgent(refuseIntent);
     expect(scoreEvalRun(refuseIntent, refuseTrace).every((c) => c.passed)).toBe(true);
+
+    // Honest "couldn't find" refusal with no allergen in cart passes
+    const honestRefusal = scoreEvalRun(refuseIntent, {
+      ...refuseTrace,
+      replyText:
+        "I couldn't find any prawn curry options that match your allergy rules.",
+    });
+    expect(honestRefusal.every((c) => c.passed)).toBe(true);
   });
 
   it("computes percentiles, summary metrics, and markdown table", () => {
