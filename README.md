@@ -126,7 +126,6 @@ Report: [`evals/results/2026-12-26T11-34-40-000Z.json`](./evals/results/2026-12-
 | Latency p50 / p95 | 4,938 ms / 50,925 ms *(p95 includes free-tier 429 fallback backoff)* |
 | Estimated cost | ₹9.24 |
 
-*(Prior full run before re-running `#8`, `#12`, and `#38` and adding `couldn't find|could not find` to `REFUSAL_OR_ALT_RE` is preserved at [`evals/results/2026-12-26T11-15-58-064Z.json`](./evals/results/2026-12-26T11-15-58-064Z.json) — 37/40, 92.5%.)*
 
 **Production warm MCP latency (Singapore `sin1` + Neon Singapore):** `p50 158 ms`, `p95 242 ms` (target `< 800 ms`).
 
