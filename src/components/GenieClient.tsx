@@ -6,15 +6,19 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Copy,
   ExternalLink,
+  Link2,
   Loader2,
+  MapPin,
   Mic,
   Send,
   ShoppingBag,
   Sparkles,
   Square,
+  Store,
   Timer,
   Users,
   Volume2,
@@ -25,14 +29,13 @@ import Link from "next/link";
 import { useCart } from "./CartContext";
 import { CartPanel } from "./Cards";
 import {
-  BillSummary,
-  StatusTimeline,
   VegMark,
 } from "./primitives";
 import type { ApiDishSummary, ApiOrder, ApiPreviewResponse } from "./types";
+import type { OrderStatus } from "@/domain/constants";
 import { normalizeAudioMime } from "@/domain/voice";
 import { assignUniqueDishImages, getDishImage } from "@/lib/food-images";
-import { formatMinutes, formatRupees } from "@/lib/format";
+import { formatMinutes, formatRupees, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const TOOL_LABELS: Readonly<Record<string, string>> = {
@@ -125,44 +128,304 @@ function GroupLinkCard({
 
   return (
     <div
-      className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4"
+      className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]"
       style={{ boxShadow: "var(--shadow-card)" }}
     >
-      <div className="flex items-start gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-[var(--brand)]">
-          <Users className="h-4 w-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-[var(--ink)]">
-            Group order link ready · {restaurantName}
+      {/* Blended dark mini-banner matching the Group Order page */}
+      <div className="relative overflow-hidden bg-[var(--ink)] px-4 py-3.5 text-white">
+        <div
+          className="pointer-events-none absolute inset-y-0 right-0 w-3/5"
+          aria-hidden="true"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/group-dinner-banner.jpg"
+            alt=""
+            className="h-full w-full object-cover object-center opacity-75"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[var(--ink)] via-[var(--ink)]/75 to-transparent" />
+        </div>
+
+        <div className="relative z-10 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+              <Users className="h-3 w-3" />
+              Group order
+            </span>
+            <span className="rounded-full bg-[var(--ink)]/65 px-2 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
+              Valid 3 hrs
+            </span>
+          </div>
+          <p className="truncate text-[15px] font-bold leading-tight text-white">
+            {restaurantName}
           </p>
-          <p className="text-xs text-[var(--ink-muted)]">
+          <p className="max-w-[75%] text-xs leading-snug text-white/80">
             {copiedCount > 0
-              ? `Your ${copiedCount} ${copiedCount === 1 ? "item is" : "items are"} already inside. `
-              : ""}
-            Share this link with friends (valid for 3 hours).
+              ? `Your ${copiedCount} ${copiedCount === 1 ? "item is" : "items are"} inside. Friends can add their own picks.`
+              : "Share this link so friends can add their picks."}
           </p>
         </div>
       </div>
-      <div className="truncate rounded-lg bg-[var(--surface-warm)] px-3 py-2 font-mono text-xs text-[var(--ink-muted)]">
-        {shareUrl || sharePath}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => void handleCopy()}
-          className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-[var(--brand)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-hover)]"
-        >
-          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-          {copied ? "Link copied" : "Copy link"}
-        </button>
+
+      {/* Link box + action */}
+      <div className="space-y-3 p-4">
+        <div className="flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-warm)]/70 py-1.5 pl-3 pr-1.5">
+          <Link2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+          <span className="min-w-0 flex-1 truncate font-mono text-xs text-[var(--ink)]">
+            {shareUrl || sharePath}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition-colors",
+              copied
+                ? "bg-[var(--success-tint)] text-[var(--success)]"
+                : "bg-[var(--surface)] text-[var(--ink)] shadow-sm hover:text-[var(--brand-cta)]",
+            )}
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                Copy
+              </>
+            )}
+          </button>
+        </div>
+
         <Link
           href={sharePath}
-          className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-hover)]"
         >
-          <ExternalLink className="h-4 w-4" />
           Open group order
+          <ExternalLink className="h-3.5 w-3.5" />
         </Link>
+      </div>
+    </div>
+  );
+}
+
+const ORDER_STEPS: readonly { status: OrderStatus; label: string }[] = [
+  { status: "ACCEPTED", label: "Accepted" },
+  { status: "PREPARING", label: "Preparing" },
+  { status: "OUT_FOR_DELIVERY", label: "On the way" },
+  { status: "DELIVERED", label: "Delivered" },
+];
+
+const ORDER_BADGE_LABEL: Readonly<Record<OrderStatus, string>> = {
+  PLACED: "Placed",
+  ACCEPTED: "Accepted",
+  PREPARING: "Preparing",
+  OUT_FOR_DELIVERY: "On the way",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+
+function OrderStatusCard({ order }: { order: ApiOrder }) {
+  const isDelivered = order.status === "DELIVERED";
+  const isCancelled = order.status === "CANCELLED";
+  const history = Array.isArray(order.history) ? order.history : [];
+  const items = Array.isArray(order.items) ? order.items : [];
+  const activeIdx =
+    order.status === "PLACED"
+      ? -1
+      : ORDER_STEPS.findIndex((s) => s.status === order.status);
+  const deliveredEvent = history.find((h) => h.status === "DELIVERED");
+  const cancelledEvent = history.find((h) => h.status === "CANCELLED");
+
+  return (
+    <div
+      className={cn(
+        "w-full max-w-md overflow-hidden rounded-2xl border bg-[var(--surface)]",
+        isDelivered
+          ? "border-[var(--success)]/30"
+          : isCancelled
+            ? "border-[var(--error)]/30"
+            : "border-[var(--line)]",
+      )}
+      style={{ boxShadow: "var(--shadow-card)" }}
+    >
+      {/* Header band */}
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--surface-warm)]/65 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={cn(
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+              isDelivered
+                ? "bg-[var(--success-tint)] text-[var(--success)]"
+                : isCancelled
+                  ? "bg-[var(--error-tint)] text-[var(--error)]"
+                  : "bg-[var(--brand-tint)] text-[var(--brand-cta)]",
+            )}
+          >
+            {isDelivered ? (
+              <Check className="h-4 w-4 stroke-[2.5]" />
+            ) : isCancelled ? (
+              <XCircle className="h-4 w-4" />
+            ) : (
+              <Store className="h-4 w-4" />
+            )}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[15px] font-bold leading-tight text-[var(--ink)]">
+              {order.restaurant_name}
+            </p>
+            <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
+              <span>{order.display_number}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-semibold text-[var(--ink)]">
+                {formatRupees(order.bill.total)}
+              </span>
+            </p>
+          </div>
+        </div>
+        <span
+          className={cn(
+            "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+            isDelivered
+              ? "bg-[var(--success-tint)] text-[var(--success)]"
+              : isCancelled
+                ? "bg-[var(--error-tint)] text-[var(--error)]"
+                : "bg-[var(--brand-tint)] text-[var(--brand-cta)]",
+          )}
+        >
+          {ORDER_BADGE_LABEL[order.status]}
+        </span>
+      </div>
+
+      <div className="space-y-3.5 p-4">
+        {isCancelled ? (
+          <div className="flex items-center gap-2 rounded-xl bg-[var(--error-tint)] px-3 py-2.5 text-xs font-medium text-[var(--error)]">
+            <XCircle className="h-4 w-4 shrink-0" />
+            <span>
+              Order cancelled
+              {cancelledEvent ? ` at ${formatTime(cancelledEvent.at)}` : ""}
+            </span>
+          </div>
+        ) : (
+          /* Horizontal 4-step progress tracker */
+          <ol className="grid grid-cols-4 gap-0" aria-label="Order progress">
+            {ORDER_STEPS.map((step, idx) => {
+              const done = idx < activeIdx || isDelivered;
+              const current = idx === activeIdx && !isDelivered;
+              const ev = history.find((h) => h.status === step.status);
+              const leftDone = idx <= activeIdx || isDelivered;
+              const rightDone = idx < activeIdx || isDelivered;
+              return (
+                <li
+                  key={step.status}
+                  className="relative flex flex-col items-center text-center"
+                >
+                  {/* Connecting bars */}
+                  {idx > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute left-0 top-3 h-0.5 w-1/2 -translate-y-1/2",
+                        leftDone ? "bg-[var(--success)]" : "bg-[var(--line)]",
+                      )}
+                    />
+                  )}
+                  {idx < ORDER_STEPS.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute right-0 top-3 h-0.5 w-1/2 -translate-y-1/2",
+                        rightDone ? "bg-[var(--success)]" : "bg-[var(--line)]",
+                      )}
+                    />
+                  )}
+                  <span
+                    className={cn(
+                      "relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold transition-colors",
+                      done
+                        ? "bg-[var(--success)] text-white"
+                        : current
+                          ? "border-2 border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand-cta)] ring-2 ring-[var(--brand)]/15"
+                          : "border border-[var(--line)] bg-[var(--surface-warm)] text-[var(--ink-muted)]",
+                    )}
+                  >
+                    {done ? (
+                      <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                    ) : (
+                      <span
+                        className={cn(
+                          "h-2 w-2 rounded-full",
+                          current ? "bg-[var(--brand)]" : "bg-[var(--line)]",
+                        )}
+                      />
+                    )}
+                  </span>
+                  <span
+                    className={cn(
+                      "mt-1.5 text-[11px] font-semibold leading-tight",
+                      done || current
+                        ? "text-[var(--ink)]"
+                        : "text-[var(--ink-muted)]",
+                    )}
+                  >
+                    {step.label}
+                  </span>
+                  <span className="mt-0.5 min-h-[14px] font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">
+                    {ev ? formatTime(ev.at) : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        {/* Compact item summary when included */}
+        {items.length > 0 && (
+          <div className="border-t border-dashed border-[var(--line)] pt-2.5 text-xs text-[var(--ink-muted)]">
+            <span className="font-medium text-[var(--ink)]">
+              {items
+                .slice(0, 2)
+                .map((it) => `${it.quantity}× ${it.dish_name}`)
+                .join(", ")}
+            </span>
+            {items.length > 2 && ` +${items.length - 2} more`}
+          </div>
+        )}
+
+        {/* Footer meta + details link */}
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] pt-2.5 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]">
+            {isDelivered ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[var(--success)]" />
+                {deliveredEvent
+                  ? `Delivered at ${formatTime(deliveredEvent.at)}`
+                  : "Delivered"}
+              </>
+            ) : isCancelled ? (
+              <span>Refund not needed (pay on delivery)</span>
+            ) : (
+              <>
+                <Timer className="h-3.5 w-3.5 text-[var(--brand-cta)]" />
+                <span className="font-medium text-[var(--ink)]">
+                  {order.minutes_remaining > 0
+                    ? `Arriving in ${formatMinutes(order.minutes_remaining)}`
+                    : "Arriving soon"}
+                </span>
+              </>
+            )}
+          </span>
+          {typeof order.id === "string" && order.id.length > 0 && (
+            <Link
+              href={`/orders/${order.id}`}
+              className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[var(--brand-cta)] hover:underline"
+            >
+              {isDelivered || isCancelled ? "View order" : "Track order"}
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -578,6 +841,7 @@ export function GenieClient({
     key: string,
     replyText: string,
     isMsgStreaming: boolean,
+    isOrderPlaced = false,
   ) {
     const name = getToolNameFromPart(part);
     if (!name || part.state !== "output-available") return null;
@@ -785,56 +1049,149 @@ export function GenieClient({
       return (
         <div
           key={key}
-          className="rounded-2xl border border-[var(--line)] border-t-2 border-t-[var(--brand)] bg-[var(--surface)] p-4 space-y-3"
+          className={cn(
+            "w-full max-w-md overflow-hidden rounded-2xl border bg-[var(--surface)] transition-colors",
+            isOrderPlaced ? "border-[var(--success)]/30" : "border-[var(--line)]",
+          )}
           style={{ boxShadow: "var(--shadow-card)" }}
         >
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-[var(--ink)]">
-              {preview.restaurant.name}
-            </h3>
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)]">
-              <Timer className="h-3.5 w-3.5 shrink-0" />
+          {/* Header band */}
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--surface-warm)]/65 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className={cn(
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                  isOrderPlaced
+                    ? "bg-[var(--success-tint)] text-[var(--success)]"
+                    : "bg-[var(--brand-tint)] text-[var(--brand-cta)]",
+                )}
+              >
+                {isOrderPlaced ? (
+                  <Check className="h-4 w-4 stroke-[2.5]" />
+                ) : (
+                  <Store className="h-4 w-4" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-bold leading-tight text-[var(--ink)]">
+                  {preview.restaurant.name}
+                </p>
+                <p
+                  className={cn(
+                    "mt-0.5 text-[11px] font-semibold uppercase tracking-wide",
+                    isOrderPlaced ? "text-[var(--success)]" : "text-[var(--ink-muted)]",
+                  )}
+                >
+                  {isOrderPlaced ? "Order confirmed" : "Review order"}
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--ink)]">
+              <Timer className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
               {formatMinutes(preview.eta_minutes)}
             </span>
           </div>
-          <ul className="divide-y divide-[var(--line)] text-sm">
-            {preview.lines.map((l) => (
-              <li key={l.dish_id} className="flex justify-between py-1.5">
-                <span>
-                  {l.quantity} × {l.dish_name}
+
+          <div className="space-y-3.5 p-4">
+            {/* Items */}
+            <ul className="space-y-2">
+              {preview.lines.map((l) => (
+                <li
+                  key={l.dish_id}
+                  className="flex items-start justify-between gap-3 text-sm"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="inline-flex h-5 min-w-[26px] shrink-0 items-center justify-center rounded-md bg-[var(--surface-warm)] px-1.5 font-mono text-[11px] font-bold tabular-nums text-[var(--ink)]">
+                      {l.quantity}×
+                    </span>
+                    <span className="truncate font-medium text-[var(--ink)]">
+                      {l.dish_name}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[var(--ink)]">
+                    {formatRupees(l.unit_price * l.quantity)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            {/* Receipt bill breakdown */}
+            <div className="space-y-1.5 border-t border-dashed border-[var(--line)] pt-3 text-[13px]">
+              <div className="flex items-center justify-between text-[var(--ink-muted)]">
+                <span>Item total</span>
+                <span className="font-mono tabular-nums text-[var(--ink)]">
+                  {formatRupees(preview.bill.subtotal)}
                 </span>
-                <span className="tabular-nums font-medium">
-                  {formatRupees(l.unit_price * l.quantity)}
+              </div>
+              <div className="flex items-center justify-between text-[var(--ink-muted)]">
+                <span>Delivery charge</span>
+                <span className="font-mono tabular-nums text-[var(--ink)]">
+                  {formatRupees(preview.bill.deliveryCharge)}
                 </span>
-              </li>
-            ))}
-          </ul>
-          <BillSummary
-            subtotal={preview.bill.subtotal}
-            deliveryCharge={preview.bill.deliveryCharge}
-            tax={preview.bill.tax}
-            total={preview.bill.total}
-          />
-          <p className="text-xs text-[var(--ink-muted)]">
-            Deliver to: <strong className="text-[var(--ink)]">{preview.delivery_address}</strong>
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={isStreaming}
-              onClick={handleApprovePlace}
-              className="flex h-11 flex-1 items-center justify-center rounded-[10px] bg-[var(--brand)] text-sm font-semibold text-white hover:bg-[var(--brand-hover)] disabled:bg-[var(--brand-disabled)]"
-            >
-              Place order · {formatRupees(preview.bill.total)}
-            </button>
-            <button
-              type="button"
-              disabled={isStreaming}
-              onClick={() => setInput("Please change ")}
-              className="flex h-11 items-center justify-center rounded-[10px] px-4 text-sm font-semibold text-[var(--brand)] hover:bg-[var(--brand-tint)]"
-            >
-              Change
-            </button>
+              </div>
+              <div className="flex items-center justify-between text-[var(--ink-muted)]">
+                <span>Food GST (5%)</span>
+                <span className="font-mono tabular-nums text-[var(--ink)]">
+                  {formatRupees(preview.bill.tax)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--line)] pt-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[var(--ink)]">
+                    Total payable
+                  </span>
+                  <span className="rounded-full bg-[var(--surface-warm)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                    Pay on delivery
+                  </span>
+                </div>
+                <span className="font-mono text-[15px] font-bold tabular-nums text-[var(--ink)]">
+                  {formatRupees(preview.bill.total)}
+                </span>
+              </div>
+            </div>
+
+            {/* Delivery destination */}
+            <div className="flex items-center gap-2 rounded-xl bg-[var(--surface-warm)]/60 px-3 py-2 text-xs text-[var(--ink-muted)]">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--brand-cta)]" />
+              <span className="truncate">
+                Deliver to{" "}
+                <strong className="font-semibold text-[var(--ink)]">
+                  {preview.delivery_address}
+                </strong>
+              </span>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2 pt-0.5">
+              <button
+                type="button"
+                disabled={isStreaming || isOrderPlaced}
+                onClick={isOrderPlaced ? undefined : handleApprovePlace}
+                className={cn(
+                  "flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors",
+                  isOrderPlaced
+                    ? "cursor-not-allowed border border-[var(--success)]/20 bg-[var(--success-tint)] text-[var(--success)]"
+                    : "bg-[var(--brand)] text-white hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:bg-[var(--brand-disabled)] disabled:text-[var(--ink-muted)]",
+                )}
+              >
+                {isOrderPlaced ? (
+                  <>
+                    <Check className="h-4 w-4 stroke-[2.5]" />
+                    Order placed
+                  </>
+                ) : (
+                  `Place order · ${formatRupees(preview.bill.total)}`
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={isStreaming || isOrderPlaced}
+                onClick={isOrderPlaced ? undefined : () => setInput("Please change ")}
+                className="flex h-10 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-cta)] disabled:cursor-not-allowed disabled:border-[var(--line)] disabled:text-[var(--ink-muted)] disabled:opacity-50 disabled:hover:border-[var(--line)] disabled:hover:text-[var(--ink-muted)]"
+              >
+                Change
+              </button>
+            </div>
           </div>
         </div>
       );
@@ -860,28 +1217,36 @@ export function GenieClient({
       typeof data.display_number === "string"
     ) {
       const order = data as unknown as ApiOrder;
-      return (
-        <div
-          key={key}
-          className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3"
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-xs text-[var(--ink-muted)]">
-              {order.display_number} · {order.restaurant_name}
-            </span>
-            <span className="text-xs font-semibold tabular-nums">
-              {formatRupees(order.bill.total)}
-            </span>
-          </div>
-          <StatusTimeline status={order.status} history={order.history} compact />
-        </div>
-      );
+      return <OrderStatusCard key={key} order={order} />;
     }
 
     return null;
   }
 
   const itemCount = cart?.lines.reduce((sum, l) => sum + l.quantity, 0) ?? 0;
+
+  // Find the latest successful place_order call so any earlier preview card
+  // disables its "Place order" and "Change" buttons once the order is placed.
+  let lastPlacedPos: { msgIdx: number; toolIdx: number } | null = null;
+  for (let mIdx = 0; mIdx < messages.length; mIdx += 1) {
+    const parts = messages[mIdx]?.parts ?? [];
+    const msgToolParts = parts.filter((p) => {
+      const tp = p as unknown as ToolPartShape;
+      return tp.type === "dynamic-tool" || tp.type.startsWith("tool-");
+    }) as unknown as ToolPartShape[];
+    for (let tIdx = 0; tIdx < msgToolParts.length; tIdx += 1) {
+      const tp = msgToolParts[tIdx]!;
+      if (
+        getToolNameFromPart(tp) === "place_order" &&
+        tp.state === "output-available"
+      ) {
+        const parsed = parseMcpOutput(tp.output);
+        if (parsed && !parsed.error && typeof parsed.display_number === "string") {
+          lastPlacedPos = { msgIdx: mIdx, toolIdx: tIdx };
+        }
+      }
+    }
+  }
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_300px]">
@@ -967,7 +1332,7 @@ export function GenieClient({
             </div>
           )}
 
-          {messages.map((msg: UIMessage) => {
+          {messages.map((msg: UIMessage, msgIdx: number) => {
             const isUser = msg.role === "user";
             const parts = msg.parts ?? [];
 
@@ -1010,9 +1375,9 @@ export function GenieClient({
                     <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-[var(--brand)]">
                       <Sparkles className="h-3.5 w-3.5" />
                     </span>
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex min-w-0 max-w-[85%] flex-col items-start space-y-1">
                       <div
-                        className="rounded-2xl rounded-bl-sm border border-[var(--line)] bg-[var(--surface)] px-4 py-3"
+                        className="w-fit max-w-full rounded-2xl rounded-bl-sm border border-[var(--line)] bg-[var(--surface)] px-4 py-3"
                         style={{ boxShadow: "var(--shadow-card)" }}
                       >
                         <FormattedGenieText text={text} />
@@ -1044,11 +1409,16 @@ export function GenieClient({
                 {toolParts.map((tp, idx) => {
                   const isLastStreaming =
                     isStreaming && msg.id === messages[messages.length - 1]?.id;
+                  const isOrderPlaced =
+                    lastPlacedPos !== null &&
+                    (msgIdx < lastPlacedPos.msgIdx ||
+                      (msgIdx === lastPlacedPos.msgIdx && idx < lastPlacedPos.toolIdx));
                   const card = renderRichToolCards(
                     tp,
                     `${msg.id}-card-${idx}`,
                     text,
                     isLastStreaming,
+                    isOrderPlaced,
                   );
                   return card ? (
                     <div key={`${msg.id}-wrap-${idx}`} className="pl-10">

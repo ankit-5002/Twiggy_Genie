@@ -91,6 +91,7 @@ export interface SearchRestaurantsInput {
   avoidAllergens?: readonly string[];
   includeClosed?: boolean;
   limit?: number;
+  maxLimit?: number;
 }
 
 export interface SearchDishSummary {
@@ -198,7 +199,8 @@ export async function searchRestaurants(
 
   const cuisineFilter = input.cuisine?.trim().toLowerCase() || "";
   const queryFilter = input.query ? normalizeSearchQuery(input.query) : "";
-  const limit = Math.min(Math.max(input.limit ?? 5, 1), 10);
+  const maxLimit = Math.max(input.maxLimit ?? 10, 1);
+  const limit = Math.min(Math.max(input.limit ?? 5, 1), maxLimit);
 
   // If any restaurant in this city has dishes whose OWN name matches queryFilter,
   // prefer strict dish-name matching so searching "dosa" never returns sweets from

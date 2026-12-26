@@ -26,7 +26,8 @@ export default async function CravingPage({
     city,
     cuisine: craving.cuisine,
     includeClosed: true,
-    limit: 10,
+    limit: 50,
+    maxLimit: 50,
   });
 
   return (

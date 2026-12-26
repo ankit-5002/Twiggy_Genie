@@ -47,7 +47,8 @@ export default async function HomePage({
       maxEtaMinutes,
       maxPrice,
       includeClosed: includeClosed || undefined,
-      limit: 10,
+      limit: 50,
+      maxLimit: 50,
     }),
   ]);
   const suggestion = weather ? suggestionContext(new Date(), weather) : null;

@@ -159,7 +159,16 @@ describeWithDb("Phase 4 commerce services, races, and isolation", () => {
 
     const res = await searchRestaurants(db, uid, { limit: 10 });
     expect(res.restaurants.length).toBeGreaterThan(0);
+    expect(res.restaurants.length).toBeLessThanOrEqual(10);
     expect(res.hidden.by_allergen + res.hidden.by_diet).toBeGreaterThan(0);
+
+    // Default maxLimit still clamps MCP-style callers to 10
+    const clamped = await searchRestaurants(db, uid, { limit: 50 });
+    expect(clamped.restaurants.length).toBeLessThanOrEqual(10);
+
+    // Web browse callers passing maxLimit: 50 receive all open matching restaurants (> 10)
+    const allOpen = await searchRestaurants(db, uid, { limit: 50, maxLimit: 50 });
+    expect(allOpen.restaurants.length).toBeGreaterThan(10);
 
     for (const r of res.restaurants) {
       expect(r.is_open).toBe(true);

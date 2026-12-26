@@ -240,7 +240,7 @@ export function QuantityStepper({
   itemName?: string;
 }) {
   return (
-    <div className="inline-flex h-11 items-center rounded-[10px] border border-[var(--brand)] bg-[var(--surface)]">
+    <div className="inline-flex h-10 items-center overflow-hidden rounded-[10px] border border-[var(--brand)] bg-[var(--surface)]">
       <button
         type="button"
         onClick={onDecrement}
@@ -250,7 +250,7 @@ export function QuantityStepper({
             ? `Remove ${itemName} from cart`
             : `Decrease quantity of ${itemName}`
         }
-        className="flex h-11 w-10 items-center justify-center text-[var(--brand)] transition-colors hover:bg-[var(--brand-tint)] disabled:opacity-45"
+        className="flex h-full w-9 items-center justify-center text-[var(--brand)] transition-colors hover:bg-[var(--brand-tint)] disabled:opacity-45"
       >
         {quantity === 1 ? (
           <Trash2 className="h-4 w-4" />
@@ -269,7 +269,7 @@ export function QuantityStepper({
         onClick={onIncrement}
         disabled={disabled || quantity >= 20}
         aria-label={`Increase quantity of ${itemName}`}
-        className="flex h-11 w-10 items-center justify-center text-[var(--brand)] transition-colors hover:bg-[var(--brand-tint)] disabled:opacity-45"
+        className="flex h-full w-9 items-center justify-center text-[var(--brand)] transition-colors hover:bg-[var(--brand-tint)] disabled:opacity-45"
       >
         <Plus className="h-4 w-4" />
       </button>

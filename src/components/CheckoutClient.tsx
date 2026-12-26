@@ -3,11 +3,25 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, MapPin, ShieldCheck, Timer } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Banknote,
+  Clock,
+  Lock,
+  MapPin,
+  ReceiptText,
+  RefreshCw,
+  ShieldCheck,
+  Store,
+  Timer,
+} from "lucide-react";
 import { useCart } from "./CartContext";
-import { BillSummary, EmptyState, Modal } from "./primitives";
+import { EmptyState, Modal } from "./primitives";
 import type { ApiOrder, ApiPreviewResponse } from "./types";
+import { getDishImage } from "@/lib/food-images";
 import { formatMinutes, formatRupees } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export function CheckoutClient({
   allergens,
@@ -181,18 +195,26 @@ export function CheckoutClient({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-xl space-y-4">
-        <div className="animate-skeleton h-8 w-40 rounded bg-[var(--blocked-tint)]" />
-        <div className="animate-skeleton h-40 w-full rounded-2xl bg-[var(--blocked-tint)]" />
-        <div className="animate-skeleton h-32 w-full rounded-2xl bg-[var(--blocked-tint)]" />
+      <div className="mx-auto max-w-5xl space-y-6 pb-10">
+        <div className="animate-skeleton h-9 w-44 rounded-xl bg-[var(--blocked-tint)]" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+          <div className="space-y-4">
+            <div className="animate-skeleton h-24 rounded-2xl bg-[var(--blocked-tint)]" />
+            <div className="animate-skeleton h-56 rounded-2xl bg-[var(--blocked-tint)]" />
+            <div className="animate-skeleton h-20 rounded-2xl bg-[var(--blocked-tint)]" />
+          </div>
+          <div className="animate-skeleton h-72 rounded-2xl bg-[var(--blocked-tint)]" />
+        </div>
       </div>
     );
   }
 
   if (!preview) {
     return (
-      <div className="mx-auto max-w-xl">
-        <h1 className="mb-4 text-2xl font-bold text-[var(--ink)]">Checkout</h1>
+      <div className="mx-auto max-w-2xl py-8">
+        <h1 className="mb-4 text-2xl font-extrabold tracking-tight text-[var(--ink)]">
+          Checkout
+        </h1>
         <EmptyState
           title={error ?? "Your cart is empty"}
           actionLabel="Back to cart"
@@ -205,136 +227,286 @@ export function CheckoutClient({
   const mins = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
   const expired = secondsLeft <= 0;
+  const expiringSoon = !expired && secondsLeft <= 60;
+  const itemCount = preview.lines.reduce((sum, l) => sum + l.quantity, 0);
 
   return (
-    <div className="mx-auto max-w-xl space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-[var(--ink)]">Checkout</h1>
-        <Link
-          href="/cart"
-          className="text-sm font-medium text-[var(--brand)] hover:underline"
+    <div className="mx-auto max-w-5xl space-y-6 pb-10">
+      {/* Top breadcrumb + heading + countdown pill */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <Link
+            href="/cart"
+            className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)] transition-colors hover:text-[var(--brand-cta)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to cart
+          </Link>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
+            Checkout
+          </h1>
+          <p className="mt-1 text-sm text-[var(--ink-muted)]">
+            Double-check your items, address, and final bill before placing.
+          </p>
+        </div>
+
+        <span
+          className={cn(
+            "inline-flex w-fit items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-xs font-semibold tabular-nums",
+            expired
+              ? "bg-[var(--error-tint)] text-[var(--error)]"
+              : expiringSoon
+                ? "bg-[var(--warning-tint)] text-[var(--warning)]"
+                : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]",
+          )}
         >
-          Back to cart
-        </Link>
+          <Clock className="h-3.5 w-3.5 shrink-0" />
+          {expired
+            ? "Preview expired"
+            : `Price locked · ${mins}:${String(secs).padStart(2, "0")}`}
+        </span>
       </div>
 
-      {/* Delivery address (read-only) */}
-      <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]" />
-            <div>
-              <p className="text-xs font-medium text-[var(--ink-muted)]">
-                Delivery address (from your profile)
-              </p>
-              <p className="mt-0.5 text-sm font-semibold text-[var(--ink)]">
-                {preview.delivery_address}
-              </p>
+      {/* Main 2-column layout */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
+        {/* Left column */}
+        <div className="space-y-4">
+          {/* Delivery address (read-only from profile) */}
+          <section
+            className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-tint)] text-[var(--brand-cta)]">
+                  <MapPin className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                    Delivering to
+                  </p>
+                  <p className="mt-0.5 text-sm font-bold text-[var(--ink)] sm:text-[15px]">
+                    {preview.delivery_address}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                    Saved profile address
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/profile"
+                className="inline-flex h-8 shrink-0 items-center rounded-lg border border-[var(--line)] px-3 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-cta)]"
+              >
+                Edit
+              </Link>
+            </div>
+          </section>
+
+          {/* Order items review */}
+          <section
+            className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--surface-warm)]/65 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-tint)] text-[var(--brand-cta)]">
+                  <Store className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-bold text-[var(--ink)] sm:text-base">
+                    {preview.restaurant.name}
+                  </h2>
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    {itemCount} {itemCount === 1 ? "item" : "items"}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--ink)]">
+                <Timer className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+                {formatMinutes(preview.eta_minutes)}
+              </span>
+            </div>
+
+            <ul className="divide-y divide-[var(--line)] px-5">
+              {preview.lines.map((line) => {
+                const imgSrc = getDishImage(line.dish_name, line.dish_id);
+                return (
+                  <li
+                    key={`${line.dish_id}-${line.member_id ?? "solo"}`}
+                    className="flex items-center justify-between gap-3.5 py-3.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={imgSrc}
+                        alt={line.dish_name}
+                        className="h-14 w-14 shrink-0 rounded-xl bg-[var(--surface-warm)] object-cover"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex h-5 shrink-0 items-center rounded-md bg-[var(--surface-warm)] px-1.5 font-mono text-[11px] font-bold tabular-nums text-[var(--ink)]">
+                            {line.quantity}×
+                          </span>
+                          <p className="truncate text-sm font-semibold text-[var(--ink)]">
+                            {line.dish_name}
+                          </p>
+                        </div>
+                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+                          <span className="font-mono tabular-nums">
+                            {formatRupees(line.unit_price)} each
+                          </span>
+                          {line.member_name && (
+                            <span className="rounded-full bg-[var(--brand-tint)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-cta)]">
+                              {line.member_name}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-[var(--ink)]">
+                      {formatRupees(line.unit_price * line.quantity)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="flex items-center gap-2 border-t border-[var(--line)] bg-[var(--success-tint)]/55 px-5 py-3 text-xs font-medium text-[var(--success)]">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>
+                {allergens.length > 0
+                  ? `Safety verified against your diet & allergens (${allergens.join(", ")}).`
+                  : "Safety verified against your saved diet preferences."}
+              </span>
+            </div>
+          </section>
+
+          {/* Payment method info */}
+          <section
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-warm)] text-[var(--ink)]">
+                <Banknote className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-[var(--ink)]">
+                  Pay on delivery
+                </p>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Mock checkout — no card or online charge is made.
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full bg-[var(--surface-warm)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+              Default
+            </span>
+          </section>
+
+          {preview.warnings.length > 0 && (
+            <div className="space-y-2 rounded-2xl border border-[var(--warning)]/25 bg-[var(--warning-tint)] p-4 text-sm text-[var(--warning)]">
+              {preview.warnings.map((w, i) => (
+                <p key={i} className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{w}</span>
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Right sticky column: Final bill & confirmation */}
+        <aside className="lg:sticky lg:top-20">
+          <div
+            className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--line)] bg-[var(--surface-warm)]/65 px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <ReceiptText className="h-4 w-4 text-[var(--ink-muted)]" />
+                <h2 className="text-sm font-bold text-[var(--ink)]">
+                  Final bill
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-tint)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--success)]">
+                <Lock className="h-2.5 w-2.5" />
+                Verified
+              </span>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div className="space-y-2 text-[13px]">
+                <div className="flex items-center justify-between text-[var(--ink-muted)]">
+                  <span>Item total</span>
+                  <span className="font-mono tabular-nums text-[var(--ink)]">
+                    {formatRupees(preview.bill.subtotal)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[var(--ink-muted)]">
+                  <span>Delivery charge</span>
+                  <span className="font-mono tabular-nums text-[var(--ink)]">
+                    {formatRupees(preview.bill.deliveryCharge)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[var(--ink-muted)]">
+                  <span>Food GST (5%)</span>
+                  <span className="font-mono tabular-nums text-[var(--ink)]">
+                    {formatRupees(preview.bill.tax)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-dashed border-[var(--line)] pt-3">
+                  <span className="text-sm font-bold text-[var(--ink)]">
+                    Total payable
+                  </span>
+                  <span className="font-mono text-lg font-extrabold tabular-nums text-[var(--ink)]">
+                    {formatRupees(preview.bill.total)}
+                  </span>
+                </div>
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-[var(--error-tint)] px-3.5 py-2.5 text-xs font-medium text-[var(--error)]"
+                >
+                  {error}
+                </p>
+              )}
+
+              <div className="space-y-2.5 pt-1">
+                {expired ? (
+                  <button
+                    type="button"
+                    onClick={() => void loadPreview()}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-hover)]"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Refresh order preview
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={placing}
+                    onClick={() => void placeOrderRequest()}
+                    className="flex h-11 w-full items-center justify-center rounded-xl bg-[var(--brand)] text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:bg-[var(--brand-disabled)] disabled:text-[var(--ink-muted)]"
+                  >
+                    {placing
+                      ? "Placing order..."
+                      : `Place order · ${formatRupees(preview.bill.total)}`}
+                  </button>
+                )}
+
+                <p className="text-center text-[11px] leading-snug text-[var(--ink-muted)] tabular-nums">
+                  {expired
+                    ? "Preview expired. Refresh to lock a fresh bill before placing."
+                    : `Confirmation valid for ${mins}:${String(secs).padStart(2, "0")}. Pay on delivery.`}
+                </p>
+              </div>
             </div>
           </div>
-          <Link
-            href="/profile"
-            className="shrink-0 text-xs font-semibold text-[var(--brand)] hover:underline"
-          >
-            Edit
-          </Link>
-        </div>
-      </section>
-
-      {/* Order Summary */}
-      <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-[var(--ink)]">
-            {preview.restaurant.name}
-          </h2>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)]">
-            <Timer className="h-3.5 w-3.5 shrink-0" />
-            {formatMinutes(preview.eta_minutes)}
-          </span>
-        </div>
-
-        <ul className="mt-3 divide-y divide-[var(--line)] text-sm">
-          {preview.lines.map((line) => (
-            <li
-              key={line.dish_id}
-              className="flex justify-between py-2 text-[var(--ink)]"
-            >
-              <span>
-                {line.quantity} × {line.dish_name}
-              </span>
-              <span className="tabular-nums font-medium">
-                {formatRupees(line.unit_price * line.quantity)}
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-[var(--surface-warm)] px-3 py-2 text-xs text-[var(--ink-muted)]">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--success)]" />
-          <span>
-            {allergens.length > 0
-              ? `Checked against your allergens: ${allergens.join(", ")}`
-              : "Checked against your diet preferences"}
-          </span>
-        </div>
-      </section>
-
-      {preview.warnings.length > 0 && (
-        <div className="space-y-1.5 rounded-2xl bg-[var(--warning-tint)] p-4 text-sm text-[var(--warning)]">
-          {preview.warnings.map((w, i) => (
-            <p key={i} className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{w}</span>
-            </p>
-          ))}
-        </div>
-      )}
-
-      <BillSummary
-        subtotal={preview.bill.subtotal}
-        deliveryCharge={preview.bill.deliveryCharge}
-        tax={preview.bill.tax}
-        total={preview.bill.total}
-      />
-
-      {error && (
-        <p
-          role="alert"
-          className="rounded-xl bg-[var(--error-tint)] px-4 py-3 text-sm font-medium text-[var(--error)]"
-        >
-          {error}
-        </p>
-      )}
-
-      {/* Confirmation Timer & Primary Action */}
-      <div className="space-y-2.5">
-        <p className="text-center text-xs font-medium text-[var(--ink-muted)] tabular-nums">
-          {expired
-            ? "Preview expired. Refresh to check your bill again."
-            : `Please check your order. Confirm within ${mins}:${String(secs).padStart(2, "0")}.`}
-        </p>
-
-        {expired ? (
-          <button
-            type="button"
-            onClick={() => void loadPreview()}
-            className="flex h-12 w-full items-center justify-center rounded-[10px] bg-[var(--brand)] text-base font-semibold text-white hover:bg-[var(--brand-hover)]"
-          >
-            Refresh order
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={placing}
-            onClick={() => void placeOrderRequest()}
-            className="flex h-12 w-full items-center justify-center rounded-[10px] bg-[var(--brand)] text-base font-semibold text-white transition-colors hover:bg-[var(--brand-hover)] disabled:bg-[var(--brand-disabled)]"
-          >
-            {placing ? "Placing order..." : `Place order · ${formatRupees(preview.bill.total)}`}
-          </button>
-        )}
-        <p className="text-center text-xs text-[var(--ink-muted)]">
-          Mock payment: pay on delivery.
-        </p>
+        </aside>
       </div>
 
       {/* Second Confirmation Modal (non-dismissible except two buttons) */}
@@ -349,14 +521,19 @@ export function CheckoutClient({
         dismissible={false}
       >
         <p className="text-sm text-[var(--ink)]">{ackModal?.message}</p>
-        <p className="mt-3 rounded-xl bg-[var(--surface-warm)] px-3 py-2 text-sm font-semibold tabular-nums text-[var(--ink)]">
-          Total payable: {formatRupees(ackModal?.total ?? 0)}
-        </p>
-        <div className="mt-5 flex justify-end gap-3">
+        <div className="mt-4 flex items-center justify-between rounded-xl bg-[var(--surface-warm)] px-4 py-3">
+          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+            Total payable
+          </span>
+          <span className="font-mono text-base font-extrabold tabular-nums text-[var(--ink)]">
+            {formatRupees(ackModal?.total ?? 0)}
+          </span>
+        </div>
+        <div className="mt-5 flex justify-end gap-2.5">
           <button
             type="button"
             onClick={() => setAckModal(null)}
-            className="h-11 rounded-[10px] border border-[var(--line)] px-4 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--surface-warm)]"
+            className="h-10 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--surface-warm)]"
           >
             Cancel
           </button>
@@ -368,7 +545,7 @@ export function CheckoutClient({
                 void placeOrderRequest(ackModal.ackId);
               }
             }}
-            className="h-11 rounded-[10px] bg-[var(--brand)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-hover)] disabled:bg-[var(--brand-disabled)]"
+            className="h-10 rounded-xl bg-[var(--brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-hover)] disabled:bg-[var(--brand-disabled)] disabled:text-[var(--ink-muted)]"
           >
             {placing ? "Placing..." : "Yes, place it"}
           </button>

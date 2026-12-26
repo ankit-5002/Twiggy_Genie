@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getDb } from "@/db/client";
 import { handleRouteError } from "@/lib/api-error";
 import { requireSessionCaller } from "@/lib/caller";
 import { searchRestaurantsInputSchema } from "@/lib/commerce-schemas";
 import { searchRestaurants } from "@/services/catalogue";
+
+const WEB_MAX_RESTAURANTS = 50;
+const webSearchRestaurantsInputSchema = searchRestaurantsInputSchema.extend({
+  limit: z.number().int().min(1).max(WEB_MAX_RESTAURANTS).optional(),
+});
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +27,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 
     const params = new URL(request.url).searchParams;
     const avoidRaw = params.get("avoid_allergens");
-    const parsed = searchRestaurantsInputSchema.parse({
+    const parsed = webSearchRestaurantsInputSchema.parse({
       city: params.get("city") ?? undefined,
       cuisine: params.get("cuisine") ?? undefined,
       query: params.get("query") ?? params.get("q") ?? undefined,
@@ -51,6 +57,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       avoidAllergens: parsed.avoid_allergens,
       includeClosed: parsed.include_closed,
       limit: parsed.limit,
+      maxLimit: WEB_MAX_RESTAURANTS,
     });
 
     return NextResponse.json(result);
