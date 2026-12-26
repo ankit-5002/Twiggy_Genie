@@ -14,7 +14,7 @@ describe("config validation", () => {
     expect(cfg.DATABASE_URL).toBe(validEnv.DATABASE_URL);
     expect(cfg.DELIVERY_FEE).toBe(30);
     expect(cfg.TAX_RATE).toBe(0.05);
-    expect(cfg.TRAVEL_SPEED_KMH).toBe(20);
+    expect(cfg.TRAVEL_SPEED_KMH).toBe(35);
     expect(cfg.HANDOVER_MIN).toBe(5);
     expect(cfg.CONFIRMATION_TTL_MIN).toBe(10);
     expect(cfg.HIGH_VALUE_LIMIT).toBe(2000);
@@ -84,7 +84,7 @@ describe("config validation", () => {
     expect(cfg.LLM_MODEL).toBeUndefined();
     expect(cfg.DELIVERY_FEE).toBe(30);
     expect(cfg.TAX_RATE).toBe(0.05);
-    expect(cfg.TRAVEL_SPEED_KMH).toBe(20);
+    expect(cfg.TRAVEL_SPEED_KMH).toBe(35);
     expect(cfg.HANDOVER_MIN).toBe(5);
     expect(cfg.CONFIRMATION_TTL_MIN).toBe(10);
     expect(cfg.HIGH_VALUE_LIMIT).toBe(2000);

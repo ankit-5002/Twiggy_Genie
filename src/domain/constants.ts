@@ -76,7 +76,7 @@ export const MAX_QUANTITY = 20;
 
 export const DEFAULT_DELIVERY_FEE = 30;
 export const DEFAULT_TAX_RATE = 0.05;
-export const DEFAULT_TRAVEL_SPEED_KMH = 20;
+export const DEFAULT_TRAVEL_SPEED_KMH = 35;
 export const DEFAULT_HANDOVER_MIN = 5;
 export const DEFAULT_CONFIRMATION_TTL_MIN = 10;
 export const DEFAULT_HIGH_VALUE_LIMIT = 2000;

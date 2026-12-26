@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { AppDb } from "@/db/client";
-import { profiles } from "@/db/schema";
+import { cities, profiles } from "@/db/schema";
 import { CITIES, DIETS, type Allergen, type City, type Diet } from "@/domain/constants";
+import { isWithinCityBounds, MAX_CITY_RADIUS_KM } from "@/domain/eta";
 import {
   normalizeAllergenList,
   normalizeCity,
@@ -136,6 +137,37 @@ export async function saveProfile(
   }
 
   const { allergens, avoidTerms } = normalizeAllergenList(input.allergens ?? []);
+  const nextLat = input.lat ?? null;
+  const nextLng = input.lng ?? null;
+
+  if ((nextLat !== null) !== (nextLng !== null)) {
+    throw new ServiceError(
+      "VALIDATION_ERROR",
+      400,
+      "Provide both latitude and longitude for your delivery pin.",
+    );
+  }
+  if (nextLat !== null && nextLng !== null) {
+    const [cityRow] = await db
+      .select({ centreLat: cities.centreLat, centreLng: cities.centreLng })
+      .from(cities)
+      .where(eq(cities.name, city))
+      .limit(1);
+    if (
+      cityRow &&
+      !isWithinCityBounds(
+        { lat: nextLat, lng: nextLng },
+        { lat: cityRow.centreLat, lng: cityRow.centreLng },
+      )
+    ) {
+      throw new ServiceError(
+        "VALIDATION_ERROR",
+        400,
+        `Delivery address must be inside ${city} (within ${MAX_CITY_RADIUS_KM} km of city centre).`,
+      );
+    }
+  }
+
   const now = new Date();
   const addressText =
     input.addressText !== undefined
@@ -148,8 +180,8 @@ export async function saveProfile(
       userId,
       addressText,
       city,
-      lat: input.lat ?? null,
-      lng: input.lng ?? null,
+      lat: nextLat,
+      lng: nextLng,
       diet,
       allergens,
       avoidTerms,
@@ -162,8 +194,8 @@ export async function saveProfile(
       set: {
         addressText,
         city,
-        lat: input.lat ?? null,
-        lng: input.lng ?? null,
+        lat: nextLat,
+        lng: nextLng,
         diet,
         allergens,
         avoidTerms,

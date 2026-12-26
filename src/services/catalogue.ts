@@ -550,3 +550,64 @@ export async function getCityCentre(
     ? { lat: row.centreLat, lng: row.centreLng }
     : { lat: 0, lng: 0 };
 }
+
+export interface DeliveryRouteInfo {
+  restaurantName: string;
+  restaurantLat: number;
+  restaurantLng: number;
+  customerLat: number;
+  customerLng: number;
+  customerIsCityCentre: boolean;
+  distanceKm: number;
+  prepMinutes: number;
+  travelMinutes: number;
+  handoverMinutes: number;
+  etaMinutes: number;
+}
+
+export async function getDeliveryRouteInfo(
+  db: AppDb,
+  userId: string,
+  restaurantId: string,
+  prepMinutes: number,
+): Promise<DeliveryRouteInfo | null> {
+  const [profile, catalogue] = await Promise.all([
+    getProfile(db, userId),
+    loadCatalogue(db),
+  ]);
+  const rest = catalogue.restaurantsById.get(restaurantId);
+  if (!rest) return null;
+
+  const cityRow = catalogue.citiesByName.get(rest.city);
+  const cityCentre = cityRow
+    ? { lat: cityRow.centreLat, lng: cityRow.centreLng }
+    : { lat: rest.lat, lng: rest.lng };
+
+  const location =
+    profile && profile.city === rest.city
+      ? resolveCustomerLocation(profile, cityCentre)
+      : { ...cityCentre, isCityCentre: true };
+
+  const distanceKm =
+    Math.round(
+      haversineDistanceKm(location, { lat: rest.lat, lng: rest.lng }) * 10,
+    ) / 10;
+  const { travelMinutes, handoverMinutes, etaMinutes } = computeEtaMinutes(
+    prepMinutes,
+    distanceKm,
+  );
+
+  return {
+    restaurantName: rest.name,
+    restaurantLat: rest.lat,
+    restaurantLng: rest.lng,
+    customerLat: location.lat,
+    customerLng: location.lng,
+    customerIsCityCentre: location.isCityCentre,
+    distanceKm,
+    prepMinutes,
+    travelMinutes,
+    handoverMinutes,
+    etaMinutes,
+  };
+}

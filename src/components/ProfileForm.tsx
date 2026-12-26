@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Bean,
@@ -11,6 +12,8 @@ import {
   Egg,
   Home,
   Leaf,
+  Loader2,
+  LocateFixed,
   MapPin,
   Milk,
   Nut,
@@ -21,9 +24,23 @@ import {
   Wallet,
   Wheat,
 } from "lucide-react";
-import { ALLERGENS, CITIES, type Allergen } from "@/domain/constants";
+import { ALLERGENS, CITIES, type Allergen, type City } from "@/domain/constants";
+import { isWithinCityBounds } from "@/domain/eta";
+import {
+  CITY_CENTRES,
+  reverseGeocode,
+  searchAddresses,
+  type GeoSuggestion,
+} from "@/lib/geo";
 import type { ApiProfile } from "./types";
 import { cn } from "@/lib/utils";
+
+const LocationPicker = dynamic(() => import("./LocationPicker"), {
+  ssr: false,
+  loading: () => (
+    <div className="animate-skeleton h-[220px] w-full rounded-xl bg-[var(--surface-warm)]" />
+  ),
+});
 
 const DIET_OPTIONS = [
   {
@@ -82,6 +99,17 @@ export function ProfileForm({
   const router = useRouter();
   const [city, setCity] = useState(initial?.city ?? "");
   const [addressText, setAddressText] = useState(initial?.address_text ?? "");
+  const [lat, setLat] = useState<number | null>(initial?.lat ?? null);
+  const [lng, setLng] = useState<number | null>(initial?.lng ?? null);
+  const [showMap, setShowMap] = useState(false);
+  const [suggestions, setSuggestions] = useState<GeoSuggestion[]>([]);
+  const [searchingAddr, setSearchingAddr] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [locationHint, setLocationHint] = useState<string | null>(null);
+  const skipNextSearchRef = useRef(false);
+  const addressBoxRef = useRef<HTMLDivElement | null>(null);
+
   const [diet, setDiet] = useState(initial?.diet ?? "");
   const [allergens, setAllergens] = useState<string[]>(initial?.allergens ?? []);
   const [otherTerms, setOtherTerms] = useState(
@@ -92,6 +120,124 @@ export function ProfileForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Close autocomplete dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (
+        addressBoxRef.current &&
+        !addressBoxRef.current.contains(e.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Debounced Photon address autocomplete biased to the selected city
+  useEffect(() => {
+    if (skipNextSearchRef.current) {
+      skipNextSearchRef.current = false;
+      return;
+    }
+    const query = addressText.trim();
+    if (query.length < 3 || !showSuggestions) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearchingAddr(true);
+      const found = await searchAddresses(query, city || null, controller.signal);
+      if (!controller.signal.aborted) {
+        setSuggestions(found);
+        setSearchingAddr(false);
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [addressText, city, showSuggestions]);
+
+  function handleCityChange(nextCity: string) {
+    setCity(nextCity);
+    setLat(null);
+    setLng(null);
+    setSuggestions([]);
+    setLocationHint(null);
+  }
+
+  function handleSelectSuggestion(s: GeoSuggestion) {
+    skipNextSearchRef.current = true;
+    setAddressText(s.label);
+    setLat(Math.round(s.lat * 100_000) / 100_000);
+    setLng(Math.round(s.lng * 100_000) / 100_000);
+    setShowSuggestions(false);
+    setSuggestions([]);
+    setLocationHint(null);
+    setShowMap(true);
+  }
+
+  async function handleMapPick(pickedLat: number, pickedLng: number) {
+    if (!isWithinCityBounds({ lat: pickedLat, lng: pickedLng }, cityCentre)) {
+      setLocationHint(`Please choose a delivery spot inside ${city || "your selected city"}.`);
+      return;
+    }
+    setLat(pickedLat);
+    setLng(pickedLng);
+    setLocationHint(null);
+    const resolved = await reverseGeocode(pickedLat, pickedLng);
+    if (resolved) {
+      skipNextSearchRef.current = true;
+      setAddressText(resolved);
+    }
+  }
+
+  function handleUseCurrentLocation() {
+    if (!navigator.geolocation) {
+      setLocationHint("Location access isn't supported in this browser.");
+      return;
+    }
+    setLocatingGps(true);
+    setLocationHint(null);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const pickedLat = Math.round(pos.coords.latitude * 100_000) / 100_000;
+        const pickedLng = Math.round(pos.coords.longitude * 100_000) / 100_000;
+        if (city && !isWithinCityBounds({ lat: pickedLat, lng: pickedLng }, cityCentre)) {
+          setLocationHint(
+            `Your current GPS location is outside ${city}. Switch your city above or pin a spot inside ${city}.`,
+          );
+          setLocatingGps(false);
+          return;
+        }
+        setLat(pickedLat);
+        setLng(pickedLng);
+        setShowMap(true);
+        const resolved = await reverseGeocode(pickedLat, pickedLng);
+        if (resolved) {
+          skipNextSearchRef.current = true;
+          setAddressText(resolved);
+        }
+        setLocatingGps(false);
+      },
+      () => {
+        setLocationHint("Couldn't read GPS location. Search or pin manually.");
+        setLocatingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
+
+  const cityCentre =
+    city && city in CITY_CENTRES
+      ? CITY_CENTRES[city as City]
+      : CITY_CENTRES.Bengaluru;
+  const mapLat = lat ?? cityCentre.lat;
+  const mapLng = lng ?? cityCentre.lng;
 
   function toggleAllergen(name: string) {
     setAllergens((prev) =>
@@ -133,6 +279,8 @@ export function ProfileForm({
         body: JSON.stringify({
           city,
           address_text: addressText.trim() || null,
+          lat,
+          lng,
           diet,
           allergens: [...allergens, ...customList],
           budget_default: parsedBudget,
@@ -182,7 +330,7 @@ export function ProfileForm({
               <select
                 id="pf-city"
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
+                onChange={(e) => handleCityChange(e.target.value)}
                 className="h-11 w-full appearance-none rounded-xl border border-[var(--line)] bg-[var(--surface-warm)]/35 pl-9 pr-9 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--brand)]/40 focus:border-[var(--brand)] focus:bg-[var(--surface)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/15"
               >
                 <option value="">Select your city</option>
@@ -196,7 +344,7 @@ export function ProfileForm({
             </div>
           </div>
 
-          <div>
+          <div ref={addressBoxRef} className="relative">
             <label
               htmlFor="pf-address"
               className="mb-1.5 block text-sm font-semibold text-[var(--ink)]"
@@ -208,13 +356,140 @@ export function ProfileForm({
               <input
                 id="pf-address"
                 type="text"
+                autoComplete="off"
                 value={addressText}
-                onChange={(e) => setAddressText(e.target.value)}
-                placeholder="Optional — defaults to city centre"
-                className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-warm)]/35 pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] transition-colors hover:border-[var(--brand)]/40 focus:border-[var(--brand)] focus:bg-[var(--surface)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/15"
+                onFocus={() => {
+                  if (addressText.trim().length >= 3) setShowSuggestions(true);
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setAddressText(val);
+                  if (val.trim().length >= 3) {
+                    setShowSuggestions(true);
+                  } else {
+                    setShowSuggestions(false);
+                    setSuggestions([]);
+                  }
+                }}
+                placeholder="Type street or area to search..."
+                className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-warm)]/35 pl-9 pr-9 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] transition-colors hover:border-[var(--brand)]/40 focus:border-[var(--brand)] focus:bg-[var(--surface)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/15"
               />
+              {searchingAddr && (
+                <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[var(--ink-muted)]" />
+              )}
             </div>
+
+            {showSuggestions && suggestions.length > 0 && (
+              <ul
+                role="listbox"
+                className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] py-1"
+                style={{ boxShadow: "var(--shadow-float)" }}
+              >
+                {suggestions.map((s, idx) => (
+                  <li key={`${s.lat}-${s.lng}-${idx}`}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSuggestion(s)}
+                      className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-[var(--surface-warm)]"
+                    >
+                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand-cta)]" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-[var(--ink)]">
+                          {s.label}
+                        </p>
+                        {s.sublabel && (
+                          <p className="truncate text-[11px] text-[var(--ink-muted)]">
+                            {s.sublabel}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
+        </div>
+
+        {/* Location actions & interactive Leaflet map */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={locatingGps}
+                onClick={handleUseCurrentLocation}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand)]/50 hover:text-[var(--brand-cta)] disabled:opacity-50"
+              >
+                {locatingGps ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <LocateFixed className="h-3.5 w-3.5 text-[var(--brand-cta)]" />
+                )}
+                {locatingGps ? "Locating..." : "Use my location"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMap((v) => !v)}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
+                  showMap
+                    ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand-cta)]"
+                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]/50 hover:text-[var(--brand-cta)]",
+                )}
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                {showMap ? "Hide map" : "Pin on map"}
+              </button>
+            </div>
+
+            {lat !== null && lng !== null ? (
+              <div className="flex items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-tint)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--success)]">
+                  <Check className="h-3 w-3 stroke-[3]" />
+                  Pin saved
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLat(null);
+                    setLng(null);
+                  }}
+                  className="text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--error)] hover:underline"
+                >
+                  Clear pin
+                </button>
+              </div>
+            ) : (
+              <span className="text-[11px] text-[var(--ink-muted)]">
+                Optional — uses city centre for ETA if not pinned
+              </span>
+            )}
+          </div>
+
+          {locationHint && (
+            <p className="text-xs font-medium text-[var(--warning)]">
+              {locationHint}
+            </p>
+          )}
+
+          {showMap && (
+            <LocationPicker
+              lat={mapLat}
+              lng={mapLng}
+              cityCentreLat={cityCentre.lat}
+              cityCentreLng={cityCentre.lng}
+              cityName={city || "selected city"}
+              zoom={lat !== null ? 15 : 12}
+              onPick={(pLat, pLng) => void handleMapPick(pLat, pLng)}
+              onOutOfBounds={() =>
+                setLocationHint(
+                  `Please pick a delivery spot inside ${city || "your selected city"}.`,
+                )
+              }
+            />
+          )}
         </div>
       </div>
 

@@ -65,7 +65,7 @@ const envSchema = z.object({
   // Domain and simulator settings
   DELIVERY_FEE: emptyToUndefined(z.coerce.number().int().min(0).default(30)),
   TAX_RATE: emptyToUndefined(z.coerce.number().min(0).max(1).default(0.05)),
-  TRAVEL_SPEED_KMH: emptyToUndefined(z.coerce.number().positive().default(20)),
+  TRAVEL_SPEED_KMH: emptyToUndefined(z.coerce.number().positive().default(35)),
   HANDOVER_MIN: emptyToUndefined(z.coerce.number().int().min(0).default(5)),
   CONFIRMATION_TTL_MIN: emptyToUndefined(
     z.coerce.number().int().positive().default(10),

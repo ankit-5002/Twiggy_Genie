@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -22,6 +23,7 @@ import { Modal } from "./primitives";
 import { useToast } from "./ToastProvider";
 import type { ApiOrder } from "./types";
 import type { OrderStatus } from "@/domain/constants";
+import type { DeliveryRouteInfo } from "@/services/catalogue";
 import { getDishImage } from "@/lib/food-images";
 import {
   formatDate,
@@ -31,6 +33,13 @@ import {
   formatTime,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+const RouteMap = dynamic(() => import("./RouteMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="animate-skeleton h-[190px] w-full rounded-xl bg-[var(--surface-warm)]" />
+  ),
+});
 
 const STEPS: readonly {
   status: OrderStatus;
@@ -45,8 +54,10 @@ const STEPS: readonly {
 
 export function OrderTrackingClient({
   initialOrder,
+  routeInfo,
 }: {
   initialOrder: ApiOrder;
+  routeInfo?: DeliveryRouteInfo | null;
 }) {
   const router = useRouter();
   const { refreshCart, refreshActiveOrder } = useCart();
@@ -367,6 +378,39 @@ export function OrderTrackingClient({
                   );
                 })}
               </ol>
+            )}
+
+            {routeInfo && !isCancelled && (
+              <div className="mt-5 space-y-2 border-t border-[var(--line)] pt-5">
+                <RouteMap
+                  restaurantLat={routeInfo.restaurantLat}
+                  restaurantLng={routeInfo.restaurantLng}
+                  restaurantName={routeInfo.restaurantName}
+                  customerLat={routeInfo.customerLat}
+                  customerLng={routeInfo.customerLng}
+                  customerLabel={
+                    routeInfo.customerIsCityCentre
+                      ? "City centre"
+                      : "Your delivery spot"
+                  }
+                  className="h-[190px]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+                  <span>
+                    <strong className="font-mono font-semibold text-[var(--ink)]">
+                      {routeInfo.distanceKm.toFixed(1)} km
+                    </strong>{" "}
+                    route distance
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    Prep {routeInfo.prepMinutes}m + Delivery{" "}
+                    {routeInfo.travelMinutes + routeInfo.handoverMinutes}m ={" "}
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {formatMinutes(order.eta_minutes)}
+                    </strong>
+                  </span>
+                </div>
+              </div>
             )}
           </section>
 

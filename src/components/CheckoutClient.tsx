@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -19,14 +20,24 @@ import {
 import { useCart } from "./CartContext";
 import { EmptyState, Modal } from "./primitives";
 import type { ApiOrder, ApiPreviewResponse } from "./types";
+import type { DeliveryRouteInfo } from "@/services/catalogue";
 import { getDishImage } from "@/lib/food-images";
 import { formatMinutes, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+const RouteMap = dynamic(() => import("./RouteMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="animate-skeleton h-[180px] w-full rounded-xl bg-[var(--surface-warm)]" />
+  ),
+});
+
 export function CheckoutClient({
   allergens,
+  routeInfo,
 }: {
   allergens: string[];
+  routeInfo?: DeliveryRouteInfo | null;
 }) {
   const router = useRouter();
   const { refreshCart, refreshActiveOrder } = useCart();
@@ -300,6 +311,39 @@ export function CheckoutClient({
                 Edit
               </Link>
             </div>
+
+            {routeInfo && (
+              <div className="mt-4 space-y-2">
+                <RouteMap
+                  restaurantLat={routeInfo.restaurantLat}
+                  restaurantLng={routeInfo.restaurantLng}
+                  restaurantName={routeInfo.restaurantName}
+                  customerLat={routeInfo.customerLat}
+                  customerLng={routeInfo.customerLng}
+                  customerLabel={
+                    routeInfo.customerIsCityCentre
+                      ? "City centre"
+                      : "Your delivery spot"
+                  }
+                  className="h-[170px]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+                  <span>
+                    <strong className="font-mono font-semibold text-[var(--ink)]">
+                      {routeInfo.distanceKm.toFixed(1)} km
+                    </strong>{" "}
+                    from {routeInfo.restaurantName}
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    Prep {routeInfo.prepMinutes}m + Delivery{" "}
+                    {routeInfo.travelMinutes + routeInfo.handoverMinutes}m ={" "}
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {formatMinutes(preview.eta_minutes)}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Order items review */}

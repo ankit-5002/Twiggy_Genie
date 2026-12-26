@@ -14,6 +14,15 @@ export interface EtaSettings {
 }
 
 const EARTH_RADIUS_KM = 6371;
+export const MAX_CITY_RADIUS_KM = 35;
+
+export function isWithinCityBounds(
+  point: GeoPoint,
+  cityCentre: GeoPoint,
+  maxRadiusKm: number = MAX_CITY_RADIUS_KM,
+): boolean {
+  return haversineDistanceKm(point, cityCentre) <= maxRadiusKm;
+}
 
 function toRadians(degrees: number): number {
   return (degrees * Math.PI) / 180;
