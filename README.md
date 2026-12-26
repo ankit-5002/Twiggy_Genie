@@ -67,7 +67,7 @@ npx @modelcontextprotocol/inspector \
   --header "Authorization: Bearer <YOUR_TOKEN>"
 ```
 
-Or sign up in the web app and create/revoke long-lived personal tokens at **`/connect`**.
+Or sign up in the web app and create/revoke long-lived personal tokens at **`https://twiggy-genie-eta-smoky.vercel.app/connect`**.
 
 ---
 
