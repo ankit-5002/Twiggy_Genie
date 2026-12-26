@@ -1,9 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Plus,
   ReceiptText,
@@ -16,16 +18,55 @@ import {
 } from "lucide-react";
 import { useCart } from "./CartContext";
 import { QuantityStepper, VegMark } from "./primitives";
+import { useToast } from "./ToastProvider";
 import { getDishImage } from "@/lib/food-images";
 import { formatMinutes, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function CartPageClient() {
+  const router = useRouter();
+  const { showToast } = useToast();
   const { cart, busyDishId, setQuantity } = useCart();
+  const [startingGroup, setStartingGroup] = useState(false);
+
+  async function handleInviteFriends() {
+    if (startingGroup) return;
+    setStartingGroup(true);
+    try {
+      const res = await fetch("/api/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ copy_from_cart: true }),
+      });
+      const data = (await res.json()) as {
+        share_path?: string;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.share_path) {
+        showToast(
+          data.error?.message ?? "Could not start a group order.",
+          "error",
+        );
+        return;
+      }
+      router.push(data.share_path);
+    } catch {
+      showToast("Could not start a group order.", "error");
+    } finally {
+      setStartingGroup(false);
+    }
+  }
 
   if (!cart || cart.lines.length === 0) {
     return (
-      <div className="mx-auto max-w-2xl py-10">
+      <div className="mx-auto max-w-2xl py-6">
+        <Link
+          href="/home"
+          className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)] transition-colors hover:text-[var(--brand-cta)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to home
+        </Link>
         <div
           className="flex flex-col items-center rounded-3xl border border-[var(--line)] bg-[var(--surface)] px-6 py-14 text-center"
           style={{ boxShadow: "var(--shadow-card)" }}
@@ -72,10 +113,17 @@ export function CartPageClient() {
       : 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-10">
+    <div className="mx-auto max-w-5xl space-y-6 pb-10 pt-3 sm:pt-5">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
+          <Link
+            href="/home"
+            className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)] transition-colors hover:text-[var(--brand-cta)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to home
+          </Link>
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
             Your cart
           </h1>
@@ -238,12 +286,14 @@ export function CartPageClient() {
                 cart.
               </span>
             </div>
-            <Link
-              href="/genie?q=Start%20a%20group%20order%20link%20for%20my%20cart"
-              className="text-xs font-semibold text-[var(--brand-cta)] hover:underline"
+            <button
+              type="button"
+              disabled={startingGroup}
+              onClick={() => void handleInviteFriends()}
+              className="text-xs font-semibold text-[var(--brand-cta)] hover:underline disabled:opacity-50"
             >
-              Invite friends →
-            </Link>
+              {startingGroup ? "Creating group..." : "Invite friends →"}
+            </button>
           </div>
         </div>
 

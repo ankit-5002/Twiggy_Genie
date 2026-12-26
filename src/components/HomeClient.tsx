@@ -435,8 +435,6 @@ export function HomeClient({
           label: t.label,
           cuisine: t.cuisine,
         }))}
-        onSelectCuisine={(c) => updateFilter({ cuisine: c })}
-        onSelectFast={() => updateFilter({ maxEta: "30" })}
       />
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_290px] xl:grid-cols-[1fr_300px]">

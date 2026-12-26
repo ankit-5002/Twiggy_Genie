@@ -4,6 +4,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   Check,
   ChevronRight,
   RotateCcw,
@@ -155,10 +156,17 @@ export function OrdersClient({
   }, [tab, active, past, search]);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-8">
+    <div className="mx-auto max-w-4xl space-y-6 pb-8 pt-3 sm:pt-5">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
+          <Link
+            href="/home"
+            className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)] transition-colors hover:text-[var(--brand-cta)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to home
+          </Link>
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
             Your orders
           </h1>

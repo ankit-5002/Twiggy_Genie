@@ -195,7 +195,7 @@ export function CheckoutClient({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl space-y-6 pb-10">
+      <div className="mx-auto max-w-5xl space-y-6 pb-10 pt-3 sm:pt-5">
         <div className="animate-skeleton h-9 w-44 rounded-xl bg-[var(--blocked-tint)]" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
           <div className="space-y-4">
@@ -231,7 +231,7 @@ export function CheckoutClient({
   const itemCount = preview.lines.reduce((sum, l) => sum + l.quantity, 0);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-10">
+    <div className="mx-auto max-w-5xl space-y-6 pb-10 pt-3 sm:pt-5">
       {/* Top breadcrumb + heading + countdown pill */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>

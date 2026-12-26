@@ -10,6 +10,7 @@ import {
   isRetryableModelError,
   parseModelSpec,
 } from "@/agent/model";
+import { pickTopUsualPair } from "@/agent/memory";
 import { buildSystemPrompt } from "@/agent/prompt";
 
 describe("agent model factory, prompt, and approval gate", () => {
@@ -181,5 +182,119 @@ describe("agent model factory, prompt, and approval gate", () => {
         latestUserText: "no wait",
       }).allowed,
     ).toBe(false);
+  });
+
+  it("pairs (dish, restaurant) together and enforces diet/allergen/city/open guardrails in usuals memory", () => {
+    const candidates = [
+      // Dish A ordered 3x from Rest 1 (safe veg)
+      {
+        restaurantId: "R1",
+        restaurantName: "Rest One",
+        restaurantCity: "Bengaluru",
+        restaurantIsOpen: true,
+        dishId: "D1",
+        dishName: "Masala Dosa",
+        dishVegType: "veg" as const,
+        dishJainFriendly: false,
+        dishAllergens: [] as string[],
+        quantity: 3,
+      },
+      // Rest 2 has 4 total orders of different dishes (would wrongly win old separate-count logic)
+      {
+        restaurantId: "R2",
+        restaurantName: "Rest Two",
+        restaurantCity: "Bengaluru",
+        restaurantIsOpen: true,
+        dishId: "D2",
+        dishName: "Idli",
+        dishVegType: "veg" as const,
+        dishJainFriendly: true,
+        dishAllergens: [] as string[],
+        quantity: 2,
+      },
+      {
+        restaurantId: "R2",
+        restaurantName: "Rest Two",
+        restaurantCity: "Bengaluru",
+        restaurantIsOpen: true,
+        dishId: "D3",
+        dishName: "Vada",
+        dishVegType: "veg" as const,
+        dishJainFriendly: false,
+        dishAllergens: [] as string[],
+        quantity: 2,
+      },
+      // Non-veg dish ordered 10x — must be skipped for veg profile
+      {
+        restaurantId: "R3",
+        restaurantName: "Meat House",
+        restaurantCity: "Bengaluru",
+        restaurantIsOpen: true,
+        dishId: "D4",
+        dishName: "Chicken Biryani",
+        dishVegType: "nonveg" as const,
+        dishJainFriendly: false,
+        dishAllergens: [] as string[],
+        quantity: 10,
+      },
+      // Peanut dish ordered 8x — must be skipped for peanut allergy
+      {
+        restaurantId: "R4",
+        restaurantName: "Peanut Cafe",
+        restaurantCity: "Bengaluru",
+        restaurantIsOpen: true,
+        dishId: "D5",
+        dishName: "Peanut Noodles",
+        dishVegType: "veg" as const,
+        dishJainFriendly: false,
+        dishAllergens: ["peanut"],
+        quantity: 8,
+      },
+      // Closed restaurant dish ordered 9x — must be skipped
+      {
+        restaurantId: "R5",
+        restaurantName: "Closed Spot",
+        restaurantCity: "Bengaluru",
+        restaurantIsOpen: false,
+        dishId: "D6",
+        dishName: "Paneer Roll",
+        dishVegType: "veg" as const,
+        dishJainFriendly: false,
+        dishAllergens: [] as string[],
+        quantity: 9,
+      },
+      // Different city dish ordered 12x — must be skipped
+      {
+        restaurantId: "R6",
+        restaurantName: "Mumbai Spot",
+        restaurantCity: "Mumbai",
+        restaurantIsOpen: true,
+        dishId: "D7",
+        dishName: "Pav Bhaji",
+        dishVegType: "veg" as const,
+        dishJainFriendly: false,
+        dishAllergens: [] as string[],
+        quantity: 12,
+      },
+    ];
+
+    expect(
+      pickTopUsualPair(candidates, {
+        city: "Bengaluru",
+        diet: "veg",
+        allergens: ["peanut"],
+        avoidTerms: [],
+      }),
+    ).toBe("Masala Dosa from Rest One");
+
+    // Switching to Jain skips Masala Dosa (not jain_friendly) and picks Idli from Rest Two
+    expect(
+      pickTopUsualPair(candidates, {
+        city: "Bengaluru",
+        diet: "jain",
+        allergens: ["peanut"],
+        avoidTerms: [],
+      }),
+    ).toBe("Idli from Rest Two");
   });
 });

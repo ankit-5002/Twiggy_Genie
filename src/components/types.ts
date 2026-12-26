@@ -175,4 +175,5 @@ export interface ApiTokenMetadata {
   created_at: string;
   expires_at: string;
   last_used_at: string | null;
+  is_expired?: boolean;
 }

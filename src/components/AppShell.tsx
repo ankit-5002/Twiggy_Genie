@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -21,34 +21,73 @@ import { formatMinutes, formatOrderStatus, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CartProvider, clearCartClientCache, useCart } from "./CartContext";
 import { CartPanel } from "./Cards";
+import { Modal } from "./primitives";
 import { ToastProvider } from "./ToastProvider";
 
 function ShellInner({
   cityLabel,
   userName,
   showCartPanel = false,
+  hideFooter = false,
+  lockViewport = false,
   children,
 }: {
   cityLabel: string;
   userName: string;
   showCartPanel?: boolean;
+  hideFooter?: boolean;
+  lockViewport?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const { cart, activeOrder, busyDishId, setQuantity } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  function handleMenuEnter() {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setMenuOpen(true);
+  }
+
+  function handleMenuLeave() {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setMenuOpen(false);
+      closeTimerRef.current = null;
+    }, 120);
+  }
 
   const itemCount =
     cart?.lines.reduce((sum, l) => sum + l.quantity, 0) ?? 0;
 
   async function handleLogout() {
-    setMenuOpen(false);
-    clearCartClientCache();
-    await authClient.signOut();
-    router.push("/");
-    router.refresh();
+    setLoggingOut(true);
+    try {
+      clearCartClientCache();
+      await authClient.signOut();
+      setLogoutOpen(false);
+      router.push("/");
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   function handleSearchSubmit(e: React.FormEvent) {
@@ -66,7 +105,12 @@ function ShellInner({
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--surface-page)] pb-24 lg:pb-0">
+    <div
+      className={cn(
+        "flex min-h-screen flex-col bg-[var(--surface-page)] pb-24 lg:pb-0",
+        lockViewport && "lg:h-dvh lg:overflow-hidden",
+      )}
+    >
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 md:px-6 lg:h-[72px]">
@@ -136,22 +180,32 @@ function ShellInner({
               </span>
             </Link>
 
-            <div className="relative">
+            <div
+              className="relative"
+              onMouseEnter={handleMenuEnter}
+              onMouseLeave={handleMenuLeave}
+            >
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-expanded={menuOpen}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-warm)] px-3.5 text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-warm)] px-3.5 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand)]"
               >
                 <User className="h-4 w-4 text-[var(--ink-muted)]" />
                 <span className="max-w-[110px] truncate">{userName}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                <ChevronDown
+                  className={cn(
+                    "h-3.5 w-3.5 text-[var(--ink-muted)] transition-transform duration-150",
+                    menuOpen && "rotate-180",
+                  )}
+                />
               </button>
               {menuOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] py-1"
-                  style={{ boxShadow: "var(--shadow-float)" }}
-                >
+                <div className="absolute right-0 top-full z-40 pt-2">
+                  <div
+                    className="w-48 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] py-1"
+                    style={{ boxShadow: "var(--shadow-float)" }}
+                  >
                   <Link
                     href="/profile"
                     onClick={() => setMenuOpen(false)}
@@ -178,12 +232,16 @@ function ShellInner({
                   </Link>
                   <button
                     type="button"
-                    onClick={handleLogout}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setLogoutOpen(true);
+                    }}
                     className="flex w-full items-center gap-2.5 border-t border-[var(--line)] px-4 py-2.5 text-left text-sm text-[var(--error)] hover:bg-[var(--error-tint)]"
                   >
                     <LogOut className="h-4 w-4" />
                     Log out
                   </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -228,7 +286,12 @@ function ShellInner({
       </header>
 
       {/* Main Content */}
-      <div className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-6 pb-10 md:px-6">
+      <div
+        className={cn(
+          "mx-auto w-full max-w-[1280px] flex-1 px-4 pt-6 pb-10 md:px-6",
+          lockViewport && "lg:min-h-0 lg:overflow-hidden lg:py-4",
+        )}
+      >
         {showCartPanel ? (
           <div className="lg:grid lg:grid-cols-[1fr_340px] lg:gap-8">
             <main className="min-w-0">{children}</main>
@@ -245,23 +308,32 @@ function ShellInner({
             </aside>
           </div>
         ) : (
-          <main className="min-w-0">{children}</main>
+          <main
+            className={cn(
+              "min-w-0",
+              lockViewport && "lg:h-full lg:min-h-0",
+            )}
+          >
+            {children}
+          </main>
         )}
       </div>
 
       {/* Warm Editorial Footer */}
-      <footer className="hidden border-t border-[var(--line)] bg-[var(--surface-warm)]/60 lg:block">
-        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-6 py-4 text-xs text-[var(--ink-muted)]">
-          <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand)] text-white">
-              <MapPin className="h-3.5 w-3.5 fill-current" />
+      {!hideFooter && (
+        <footer className="hidden border-t border-[var(--line)] bg-[var(--surface-warm)]/60 lg:block">
+          <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-6 py-4 text-xs text-[var(--ink-muted)]">
+            <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand)] text-white">
+                <MapPin className="h-3.5 w-3.5 fill-current" />
+              </span>
+              <span className="font-bold">Twiggy</span>
+              <span className="font-normal text-[var(--ink-muted)]">· {cityLabel}</span>
             </span>
-            <span className="font-bold">Twiggy</span>
-            <span className="font-normal text-[var(--ink-muted)]">· {cityLabel}</span>
-          </span>
-          <span>Delivering safely across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai &amp; Pune</span>
-        </div>
-      </footer>
+            <span>Delivering safely across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai &amp; Pune</span>
+          </div>
+        </footer>
+      )}
 
       {/* Phone Active Order Bar */}
       {activeOrder && (
@@ -325,6 +397,37 @@ function ShellInner({
           })}
         </div>
       </nav>
+
+      <Modal
+        open={logoutOpen}
+        title="Log out of Twiggy?"
+        onClose={() => {
+          if (!loggingOut) setLogoutOpen(false);
+        }}
+      >
+        <p className="text-sm text-[var(--ink-muted)]">
+          You&apos;ll need to sign in again to place orders, track deliveries, or
+          chat with Genie.
+        </p>
+        <div className="mt-5 flex justify-end gap-2.5">
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={() => setLogoutOpen(false)}
+            className="h-10 rounded-xl border border-[var(--line)] px-4 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--surface-warm)] disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={() => void handleLogout()}
+            className="h-10 rounded-xl bg-[var(--error)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+          >
+            {loggingOut ? "Logging out..." : "Yes, log out"}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -333,11 +436,15 @@ export function AppShell({
   cityLabel,
   userName,
   showCartPanel = false,
+  hideFooter = false,
+  lockViewport = false,
   children,
 }: {
   cityLabel: string;
   userName: string;
   showCartPanel?: boolean;
+  hideFooter?: boolean;
+  lockViewport?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -347,6 +454,8 @@ export function AppShell({
           cityLabel={cityLabel}
           userName={userName}
           showCartPanel={showCartPanel}
+          hideFooter={hideFooter}
+          lockViewport={lockViewport}
         >
           {children}
         </ShellInner>

@@ -4,23 +4,27 @@ import React, { useEffect, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
+  Bike,
   Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   Copy,
   ExternalLink,
+  Flame,
   Link2,
   Loader2,
   MapPin,
   Mic,
   Send,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Square,
   Store,
   Timer,
   Users,
+  Utensils,
   Volume2,
   VolumeX,
   XCircle,
@@ -58,11 +62,31 @@ const MUTATING_TOOLS = new Set([
   "cancel_order",
 ]);
 
-const STARTER_CHIPS = [
-  "Something spicy under ₹300",
-  "Veg dinner for two",
-  "Where is my order?",
-  "Mujhe kuch meetha chahiye",
+const STARTER_PROMPTS = [
+  {
+    prompt: "Something spicy under ₹300",
+    title: "Spicy under ₹300",
+    hint: "Quick fiery picks in budget",
+    Icon: Flame,
+  },
+  {
+    prompt: "Veg dinner for two",
+    title: "Dinner for two",
+    hint: "Safe veg combos & curries",
+    Icon: Utensils,
+  },
+  {
+    prompt: "Where is my order?",
+    title: "Track my order",
+    hint: "Live status & remaining ETA",
+    Icon: Bike,
+  },
+  {
+    prompt: "Mujhe kuch meetha chahiye",
+    title: "Something sweet",
+    hint: "“Mujhe kuch meetha chahiye”",
+    Icon: Sparkles,
+  },
 ] as const;
 
 interface ToolPartShape {
@@ -651,6 +675,7 @@ export function GenieClient({
   }, [messages, refreshCart, refreshActiveOrder]);
 
   useEffect(() => {
+    if (messages.length === 0 && !isStreaming) return;
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isStreaming]);
 
@@ -1249,31 +1274,45 @@ export function GenieClient({
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_300px]">
+    <div className="grid min-h-0 grid-cols-1 gap-6 lg:h-full lg:grid-cols-[1fr_300px]">
       {/* Left Main Chat Column */}
-      <div className="flex min-h-[calc(100vh-11rem)] min-w-0 flex-col justify-between gap-4 lg:min-h-[calc(100vh-9.5rem)]">
-        {/* Top Genie Header Card */}
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5"
-          style={{ boxShadow: "var(--shadow-card)" }}
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-[var(--brand)]">
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <div>
-              <h1 className="text-base font-bold leading-tight text-[var(--ink)]">
-                Genie
-              </h1>
-              <p className="text-xs text-[var(--ink-muted)]">
+      <div className="flex min-h-[calc(100vh-11rem)] min-w-0 flex-col justify-between gap-3 lg:h-full lg:min-h-0">
+        {/* Top Genie Header */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative shrink-0">
+              <span
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--brand)]/20 bg-[var(--brand-tint)] text-[var(--brand-cta)]"
+                style={{ boxShadow: "var(--shadow-card)" }}
+              >
+                <Sparkles className="h-[18px] w-[18px]" />
+              </span>
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-[var(--success)] ring-2 ring-[var(--surface-page)]"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-[15px] font-bold leading-tight tracking-tight text-[var(--ink)]">
+                  Genie
+                </h1>
+                <span className="rounded-full bg-[var(--success-tint)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--success)]">
+                  Online
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-xs text-[var(--ink-muted)]">
                 English or Hinglish · Every order needs your confirmation
               </p>
             </div>
           </div>
+
           {voiceEnabled && (
             <button
               type="button"
               aria-pressed={speakReplies}
+              aria-label={speakReplies ? "Mute spoken replies" : "Speak replies"}
+              title={speakReplies ? "Speak replies: On" : "Speak replies: Off"}
               onClick={() => {
                 const next = !speakReplies;
                 setSpeakReplies(next);
@@ -1284,50 +1323,113 @@ export function GenieClient({
                 }
               }}
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-all",
                 speakReplies
-                  ? "border-[var(--brand)] bg-[var(--brand-tint)] text-[var(--brand-cta)]"
-                  : "border-[var(--line)] bg-[var(--surface-warm)] text-[var(--ink)] hover:border-[var(--brand)]",
+                  ? "border-[var(--brand)]/35 bg-[var(--brand-tint)] text-[var(--brand-cta)]"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--brand)]/35 hover:text-[var(--ink)]",
               )}
+              style={{ boxShadow: "var(--shadow-card)" }}
             >
               {speakReplies ? (
                 <Volume2 className="h-3.5 w-3.5" />
               ) : (
                 <VolumeX className="h-3.5 w-3.5" />
               )}
-              Speak replies
+              <span className="hidden sm:inline">
+                {speakReplies ? "Voice on" : "Voice off"}
+              </span>
             </button>
           )}
         </div>
 
         {/* Messages */}
         <div
-          className="flex-1 space-y-5 overflow-y-auto pb-4 pr-1"
+          className={cn(
+            "min-h-0 flex-1 space-y-5 pr-1.5",
+            messages.length === 0
+              ? "flex flex-col justify-center overflow-hidden"
+              : "subtle-scrollbar overflow-y-auto pb-3",
+          )}
           aria-live="polite"
         >
           {messages.length === 0 && (
-            <div className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-10 text-center">
-              <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--brand-tint)] text-[var(--brand)]">
-                <Sparkles className="h-5 w-5" />
-              </span>
-              <p className="mx-auto max-w-md text-sm text-[var(--ink-muted)]">
-                {weatherHeadline
-                  ? weatherHeadline
-                  : usualsLine
-                    ? `Welcome back! Want your usual (${usualsLine})?`
-                    : "Ask Genie for safe dishes, quick edits, order tracking, or a group link."}
+            <div className="flex flex-col items-center justify-center px-2 py-4 text-center">
+              <div
+                aria-hidden="true"
+                className="flex items-center justify-center"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/food/dishes/veg-thali-coastal-2.jpg"
+                  alt=""
+                  className="-mr-4 h-16 w-16 rounded-full object-cover ring-4 ring-[var(--surface-page)] transition-transform duration-300 hover:scale-105 sm:h-[74px] sm:w-[74px]"
+                  style={{ boxShadow: "var(--shadow-card)" }}
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/food/dishes/paneer-butter-masala-1.jpg"
+                  alt=""
+                  className="relative z-10 h-24 w-24 rounded-full object-cover ring-4 ring-[var(--surface-page)] transition-transform duration-300 hover:scale-105 sm:h-28 sm:w-28"
+                  style={{ boxShadow: "var(--shadow-float)" }}
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/food/dishes/chocolate-brownie-1.jpg"
+                  alt=""
+                  className="-ml-4 h-16 w-16 rounded-full object-cover ring-4 ring-[var(--surface-page)] transition-transform duration-300 hover:scale-105 sm:h-[74px] sm:w-[74px]"
+                  style={{ boxShadow: "var(--shadow-card)" }}
+                />
+              </div>
+
+              <h2 className="mt-4 text-xl font-extrabold tracking-tight text-[var(--ink)] sm:text-[22px]">
+                What are you craving today?
+              </h2>
+              <p className="mt-1 max-w-sm text-[13px] leading-snug text-[var(--ink-muted)]">
+                {usualsLine
+                  ? `Welcome back! Want your usual (${usualsLine})?`
+                  : weatherHeadline
+                    ? weatherHeadline
+                    : "Tell me a dish, mood, or budget — I’ll check your diet and allergies on every pick."}
               </p>
-              <div className="flex flex-wrap justify-center gap-2">
-                {STARTER_CHIPS.map((chip) => (
+
+              <div className="mt-5 grid w-full max-w-md grid-cols-1 gap-2 text-left sm:grid-cols-2">
+                {STARTER_PROMPTS.map(({ prompt, title, hint, Icon }) => (
                   <button
-                    key={chip}
+                    key={prompt}
                     type="button"
-                    onClick={() => handleSend(chip)}
-                    className="inline-flex h-10 items-center rounded-full border border-[var(--line)] bg-[var(--surface-warm)] px-4 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand-cta)]"
+                    onClick={() => handleSend(prompt)}
+                    className="group flex items-center gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-left transition-all hover:border-[var(--brand)]/45 hover:shadow-[var(--shadow-card)]"
                   >
-                    {chip}
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--brand-cta)] transition-transform group-hover:scale-110" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-bold leading-tight text-[var(--ink)]">
+                        {title}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] leading-tight text-[var(--ink-muted)]">
+                        {hint}
+                      </p>
+                    </div>
                   </button>
                 ))}
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-medium text-[var(--ink-muted)]">
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="h-3 w-3 text-[var(--success)]" />
+                  Allergen-safe
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>English &amp; Hinglish</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Mic className="h-3 w-3" />
+                  Voice ready
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Users className="h-3 w-3" />
+                  Group links
+                </span>
               </div>
             </div>
           )}
@@ -1343,7 +1445,7 @@ export function GenieClient({
                 .join("");
               return (
                 <div key={msg.id} className="flex justify-end">
-                  <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-[var(--brand-tint)] px-4 py-2.5 text-sm font-medium text-[var(--ink)]">
+                  <div className="animate-msg-sent max-w-[82%] rounded-2xl rounded-br-sm bg-[var(--brand-tint)] px-4 py-2.5 text-sm font-medium text-[var(--ink)]">
                     {text}
                   </div>
                 </div>
@@ -1371,7 +1473,7 @@ export function GenieClient({
                 )}
 
                 {text && (
-                  <div className="flex items-start gap-2.5">
+                  <div className="animate-msg-in flex items-start gap-2.5">
                     <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] text-[var(--brand)]">
                       <Sparkles className="h-3.5 w-3.5" />
                     </span>
@@ -1431,7 +1533,7 @@ export function GenieClient({
           })}
 
           {isStreaming && messages[messages.length - 1]?.role === "user" && (
-            <div className="ml-10 inline-flex items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink-muted)]">
+            <div className="animate-msg-in ml-10 inline-flex items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink-muted)]">
               <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" />
               Thinking...
             </div>
@@ -1465,7 +1567,7 @@ export function GenieClient({
         </div>
 
         {/* Cleanly Pinned Composer Pill Bar (never overlaps messages) */}
-        <div className="sticky bottom-14 z-10 bg-[var(--surface-page)]/95 pb-2 pt-2 backdrop-blur lg:bottom-0">
+        <div className="sticky bottom-14 z-10 shrink-0 bg-[var(--surface-page)]/95 pb-1 pt-2 backdrop-blur lg:static lg:bg-transparent lg:pb-0 lg:backdrop-blur-none">
           {voiceError && (
             <p className="mb-1.5 text-xs text-[var(--error)]" role="status">
               {voiceError}
@@ -1529,7 +1631,7 @@ export function GenieClient({
                 type="submit"
                 disabled={!input.trim()}
                 aria-label="Send message"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-cta)] text-white transition-colors hover:bg-[var(--brand-hover)] disabled:bg-[var(--brand-disabled)]"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-cta)] text-white transition-all hover:bg-[var(--brand-hover)] active:scale-90 disabled:bg-[var(--brand-disabled)] disabled:active:scale-100"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -1539,10 +1641,10 @@ export function GenieClient({
       </div>
 
       {/* Right Sticky Rail: Live Cart Panel */}
-      <aside className="hidden lg:sticky lg:top-24 lg:block">
+      <aside className="hidden lg:flex lg:h-full lg:min-h-0 lg:flex-col">
         <section
           aria-labelledby="genie-cart-heading"
-          className="space-y-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4"
+          className="subtle-scrollbar max-h-full space-y-3 overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 pr-3.5"
         >
           <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
             <h2

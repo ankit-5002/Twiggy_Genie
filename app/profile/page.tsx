@@ -9,6 +9,7 @@ export default async function ProfilePage() {
   return (
     <AppShell cityLabel={profile.city ?? "City"} userName={user.name}>
       <ProfilePageClient
+        userName={user.name}
         email={user.email}
         initial={{
           user_id: profile.userId,

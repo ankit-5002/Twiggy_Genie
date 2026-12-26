@@ -144,8 +144,6 @@ export interface SeasonalBannerProps {
   featuredDishImage: string;
   secondaryDishImage: string;
   cravingChips: readonly { label: string; cuisine: string }[];
-  onSelectCuisine: (cuisine: string) => void;
-  onSelectFast: () => void;
 }
 
 export function SeasonalBanner({
@@ -158,8 +156,6 @@ export function SeasonalBanner({
   primaryCtaHref,
   featuredDishImage,
   cravingChips,
-  onSelectCuisine,
-  onSelectFast,
 }: SeasonalBannerProps) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -287,23 +283,21 @@ export function SeasonalBanner({
             {current.showChips && (
               <>
                 {cravingChips.slice(0, 2).map((chip) => (
-                  <button
+                  <Link
                     key={chip.cuisine}
-                    type="button"
-                    onClick={() => onSelectCuisine(chip.cuisine)}
+                    href={`/genie?q=${encodeURIComponent(`Suggest ${chip.label} dishes in ${city}`)}`}
                     className="hidden h-9 shrink-0 items-center rounded-full border border-white/20 bg-white/5 px-3.5 text-xs font-medium text-white/90 backdrop-blur-sm transition-colors hover:border-white/45 hover:bg-white/10 sm:inline-flex sm:h-10 sm:px-4 sm:text-sm"
                   >
                     {chip.label}
-                  </button>
+                  </Link>
                 ))}
-                <button
-                  type="button"
-                  onClick={onSelectFast}
+                <Link
+                  href={`/genie?q=${encodeURIComponent(`Suggest fast food options delivered under 30 minutes in ${city}`)}`}
                   className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3.5 text-xs font-medium text-white/90 backdrop-blur-sm transition-colors hover:border-white/45 hover:bg-white/10 sm:h-10 sm:px-4 sm:text-sm"
                 >
                   <Timer className="h-3.5 w-3.5 shrink-0 text-white/80" />
                   <span>Under 30 min</span>
-                </button>
+                </Link>
               </>
             )}
           </div>

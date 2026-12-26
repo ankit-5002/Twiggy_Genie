@@ -128,7 +128,18 @@ export async function verifyToken(
 export async function listTokens(
   db: AppDb,
   userId: string,
+  options?: { kind?: TokenKind | "all" },
 ): Promise<TokenMetadata[]> {
+  const kindFilter = options?.kind ?? "user";
+  const whereClause =
+    kindFilter === "all"
+      ? and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt))
+      : and(
+          eq(apiTokens.userId, userId),
+          eq(apiTokens.kind, kindFilter),
+          isNull(apiTokens.revokedAt),
+        );
+
   const rows = await db
     .select({
       id: apiTokens.id,
@@ -140,13 +151,32 @@ export async function listTokens(
       revokedAt: apiTokens.revokedAt,
     })
     .from(apiTokens)
-    .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt)))
+    .where(whereClause)
     .orderBy(desc(apiTokens.createdAt));
 
   return rows.map((row) => ({
     ...row,
     kind: row.kind as TokenKind,
   }));
+}
+
+export async function cleanupExpiredSessionTokens(
+  db: AppDb,
+  userId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const deleted = await db
+    .delete(apiTokens)
+    .where(
+      and(
+        eq(apiTokens.userId, userId),
+        eq(apiTokens.kind, "session"),
+        lt(apiTokens.expiresAt, now),
+      ),
+    )
+    .returning({ id: apiTokens.id });
+
+  return deleted.length;
 }
 
 export async function revokeToken(

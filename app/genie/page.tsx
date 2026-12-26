@@ -30,6 +30,8 @@ export default async function GeniePage({
       cityLabel={profile.city ?? "City"}
       userName={user.name}
       showCartPanel={false}
+      hideFooter
+      lockViewport
     >
       <GenieClient
         initialQuery={params.q ?? ""}

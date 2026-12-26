@@ -3,7 +3,12 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { handleRouteError, jsonError } from "@/lib/api-error";
 import { isSameOrigin, requireSessionCaller } from "@/lib/caller";
-import { createToken, listTokens, revokeToken } from "@/services/tokens";
+import {
+  cleanupExpiredSessionTokens,
+  createToken,
+  listTokens,
+  revokeToken,
+} from "@/services/tokens";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +24,12 @@ export async function GET(request: Request): Promise<NextResponse> {
     const auth = await requireSessionCaller(request);
     if (auth.response) return auth.response;
 
-    const tokens = await listTokens(getDb(), auth.caller.userId);
+    const now = new Date();
+    const db = getDb();
+    // Lazily clear expired internal Genie session tokens so they don't accumulate
+    await cleanupExpiredSessionTokens(db, auth.caller.userId, now).catch(() => 0);
+
+    const tokens = await listTokens(db, auth.caller.userId, { kind: "user" });
     return NextResponse.json({
       tokens: tokens.map((t) => ({
         id: t.id,
@@ -28,6 +38,7 @@ export async function GET(request: Request): Promise<NextResponse> {
         created_at: t.createdAt.toISOString(),
         expires_at: t.expiresAt.toISOString(),
         last_used_at: t.lastUsedAt?.toISOString() ?? null,
+        is_expired: t.expiresAt.getTime() <= now.getTime(),
       })),
     });
   } catch (err) {

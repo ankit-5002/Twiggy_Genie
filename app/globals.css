@@ -92,6 +92,28 @@ body {
   }
 }
 
+@keyframes twiggy-msg-sent {
+  0% {
+    opacity: 0;
+    transform: translate3d(8px, 12px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes twiggy-msg-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-6px, 8px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .animate-skeleton {
   animation: twiggy-shimmer 1.2s ease-in-out infinite;
 }
@@ -100,9 +122,21 @@ body {
   animation: twiggy-pulse 1.6s ease-in-out infinite;
 }
 
+.animate-msg-sent {
+  transform-origin: bottom right;
+  animation: twiggy-msg-sent 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-msg-in {
+  transform-origin: bottom left;
+  animation: twiggy-msg-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-skeleton,
-  .animate-status-pulse {
+  .animate-status-pulse,
+  .animate-msg-sent,
+  .animate-msg-in {
     animation: none;
   }
 }
@@ -113,4 +147,23 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.subtle-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.subtle-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.subtle-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.subtle-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--line);
+  border-radius: 9999px;
+}
+.subtle-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ink-muted);
 }
