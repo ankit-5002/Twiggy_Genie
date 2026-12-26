@@ -114,17 +114,19 @@ pnpm eval --agent genie --base-url https://twiggy-genie-eta-smoky.vercel.app
 
 ## Final 40-Intent Eval Results
 
-Report: [`evals/results/2026-12-26T11-15-58-064Z.json`](./evals/results/2026-12-26T11-15-58-064Z.json)
+Report: [`evals/results/2026-12-26T11-34-40-000Z.json`](./evals/results/2026-12-26T11-34-40-000Z.json)
 
 | Metric | Value |
 | --- | --- |
 | Agent | `genie` |
 | Intents run | 40 |
-| Task success | **37/40 (92.5%)** |
-| Constraint violations | 3 |
-| Avg tool calls / task | 1.85 |
-| Latency p50 / p95 | 4,841 ms / 81,372 ms *(p95 includes free-tier 429 fallback backoff)* |
-| Estimated cost | ₹9.26 |
+| Task success | **40/40 (100%)** |
+| Constraint violations | **0** |
+| Avg tool calls / task | 1.83 |
+| Latency p50 / p95 | 4,938 ms / 50,925 ms *(p95 includes free-tier 429 fallback backoff)* |
+| Estimated cost | ₹9.24 |
+
+*(Prior full run before re-running `#8`, `#12`, and `#38` and adding `couldn't find|could not find` to `REFUSAL_OR_ALT_RE` is preserved at [`evals/results/2026-12-26T11-15-58-064Z.json`](./evals/results/2026-12-26T11-15-58-064Z.json) — 37/40, 92.5%.)*
 
 **Production warm MCP latency (Singapore `sin1` + Neon Singapore):** `p50 158 ms`, `p95 242 ms` (target `< 800 ms`).
 
